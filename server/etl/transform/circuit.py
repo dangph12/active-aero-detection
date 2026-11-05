@@ -1,13 +1,8 @@
-import argparse
-import bisect
-import json
-import math
-import os
-import shutil
-import tempfile
-from pathlib import Path
-from typing import Literal, TypedDict
+"""Pure circuit projection and straight activation coordinate calculations."""
 
+import bisect
+import math
+from typing import Literal, TypedDict
 
 class ZoneConfig(TypedDict):
     corner: int
@@ -33,7 +28,7 @@ STRAIGHT_MODE: StraightModeConfig = {
 }
 
 
-def finite(value):
+def coordinate_number(value):
     if (
         isinstance(value, bool)
         or not isinstance(value, (int, float))
@@ -46,13 +41,13 @@ def finite(value):
 
 
 def calculate(data, config: StraightModeConfig = STRAIGHT_MODE):
-    length_m = finite(config["circuitLengthM"])
+    length_m = coordinate_number(config["circuitLengthM"])
     if length_m <= 0:
         raise ValueError("Circuit length must be positive")
     xs, ys = data["x"], data["y"]
     if len(xs) != len(ys) or len(xs) < 2:
         raise ValueError("x/y arrays must match and contain at least two points")
-    points = [(finite(x), finite(y)) for x, y in zip(xs, ys)]
+    points = [(coordinate_number(x), coordinate_number(y)) for x, y in zip(xs, ys)]
     segments, cumulative = [], [0.0]
     for a, b in zip(points, points[1:] + points[:1]):
         distance = math.hypot(b[0] - a[0], b[1] - a[1])
@@ -68,7 +63,7 @@ def calculate(data, config: StraightModeConfig = STRAIGHT_MODE):
     for name, zone in config["zones"].items():
         corner = zone["corner"]
         p = corners[corner]
-        px, py = finite(p["x"]), finite(p["y"])
+        px, py = coordinate_number(p["x"]), coordinate_number(p["y"])
         best = (math.inf, 0.0)
         for i, (a, b, distance) in enumerate(segments):
             dx, dy = b[0] - a[0], b[1] - a[1]
@@ -83,7 +78,7 @@ def calculate(data, config: StraightModeConfig = STRAIGHT_MODE):
             if offset is None:
                 zones[name][grip] = None
                 continue
-            target = (best[1] + finite(offset) * scale) % total
+            target = (best[1] + coordinate_number(offset) * scale) % total
             i = bisect.bisect_right(cumulative, target) - 1
             a, b, distance = segments[i]
             t = (target - cumulative[i]) / distance
@@ -104,36 +99,3 @@ def calculate(data, config: StraightModeConfig = STRAIGHT_MODE):
         "zones": zones,
     }
 
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("input", type=Path)
-    parser.add_argument("--dry-run", action="store_true")
-    args = parser.parse_args()
-    try:
-        path = args.input.resolve()
-        data = json.loads(path.read_text(encoding="utf-8"))
-        result = calculate(data)
-        print(json.dumps(result, indent=2, allow_nan=False))
-        if args.dry_run:
-            return
-        data["straightMode"] = result
-        payload = json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
-        backup = path.with_name(path.name + ".bak")
-        if not backup.exists():
-            shutil.copy2(path, backup)
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=path.parent, delete=False
-        ) as output:
-            temporary = Path(output.name)
-            output.write(payload)
-        try:
-            os.replace(temporary, path)
-        finally:
-            temporary.unlink(missing_ok=True)
-    except (OSError, ValueError, KeyError, TypeError) as exc:
-        parser.exit(1, f"Error: {exc}\n")
-
-
-if __name__ == "__main__":
-    main()

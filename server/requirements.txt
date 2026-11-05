@@ -1,0 +1,3 @@
+requests>=2.31,<3
+turso_serverless
+python-dotenv>=1,<2
