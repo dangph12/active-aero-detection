@@ -48,64 +48,64 @@ class RegressionTests(unittest.TestCase):
             load.session(db,1,[{'driver_number':1}],{'car_data':rows,'location':[]},run_id=1,session_metadata={'session_key':1,'meeting_key':1})
         with self.assertRaises(sqlite3.IntegrityError):
             load.session(db,1,[{'driver_number':1}],{'car_data':rows+rows,'location':[]},run_id=1,session_metadata={'session_key':1,'meeting_key':1})
-        self.assertEqual(db.execute('SELECT count(*) FROM current_car_data').fetchone()[0],1)
+        self.assertEqual(db.execute('SELECT count(*) FROM car_data').fetchone()[0],1)
         self.assertEqual(db.execute('SELECT loaded_run_id FROM sessions').fetchone()[0],1)
         many=[dict(driver_number=1,date=f'2026-07-05T12:{i//60:02d}:{i%60:02d}+00:00',rpm=100) for i in range(200)]
         with self.assertRaises(sqlite3.IntegrityError):
             load.session(db,1,[{'driver_number':1}],{'car_data':many+[many[0]],'location':[]},run_id=1,session_metadata={'session_key':1,'meeting_key':1})
-        self.assertEqual(db.execute('SELECT count(*) FROM current_car_data').fetchone()[0],1)
-        self.assertGreater(db.execute("SELECT count(*) FROM dataset_car_data d JOIN session_datasets s USING(dataset_id) WHERE s.state='uploading'").fetchone()[0],0)
+        self.assertEqual(db.execute('SELECT count(*) FROM car_data').fetchone()[0],1)
 
 
-    def test_upload_recovers_when_commit_response_is_lost(self):
-        from contextlib import contextmanager
+    def test_session_does_not_replay_a_lost_commit_response(self):
         from unittest.mock import patch
         from turso_serverless import OperationalError
-        # Lose the response after either the initial or publication commit.
-        for failed_commit in (1, 2, 3):
-            with self.subTest(failed_commit=failed_commit):
-                db = sqlite3.connect(':memory:')
-                self.addCleanup(db.close)
-                load.initialize(db)
-                db.execute('INSERT INTO meetings(meeting_key) VALUES (1)')
-                db.commit()
-                commits = []
-                class Remote:
-                    def execute(self, *args):
-                        return db.execute(*args)
-                    def __enter__(self):
-                        return self
-                    def __exit__(self, kind, value, tb):
-                        if kind:
-                            db.rollback()
-                        else:
-                            db.commit()
-                            commits.append(1)
-                            if len(commits) == failed_commit:
-                                raise OperationalError('request to https://example.test/v3/cursor failed: timeout')
-                @contextmanager
-                def connection():
-                    yield Remote()
-                rows = [dict(driver_number=1, date='2026-07-05T12:00:00+00:00', rpm=100)]
-                with patch.object(load, 'connection', connection), patch.object(load, 'sleep') as sleep:
-                    load.session(object(), 1, [{'driver_number':1}],
-                                 {'car_data':rows, 'location':[]},
-                                 session_metadata={'session_key':1, 'meeting_key':1})
-                sleep.assert_called_once_with(2 if failed_commit == 2 else 1)
-                self.assertEqual(db.execute('SELECT count(*) FROM session_datasets').fetchone()[0], 1 if failed_commit == 2 else 2)
-                self.assertEqual(db.execute('SELECT count(*) FROM current_car_data').fetchone()[0], 1)
-                self.assertEqual(db.execute("SELECT state FROM session_datasets WHERE dataset_id=(SELECT active_dataset_id FROM sessions WHERE session_key=1)").fetchone()[0], 'complete')
+        db = sqlite3.connect(':memory:')
+        self.addCleanup(db.close)
+        load.initialize(db)
+        with db:
+            db.execute('INSERT INTO meetings(meeting_key) VALUES (1)')
+        commits = []
+        class Remote:
+            def execute(self, *args):
+                return db.execute(*args)
+            def __enter__(self):
+                return self
+            def __exit__(self, kind, value, tb):
+                if kind:
+                    db.rollback()
+                else:
+                    db.commit()
+                    commits.append(1)
+                    raise OperationalError('request to https://example.test failed: timeout')
+        with patch.object(load, 'connection', side_effect=AssertionError('Unexpected reconnection')):
+            with self.assertRaises(OperationalError):
+                load.session(Remote(), 1, [{'driver_number':1}],
+                             {'car_data':[dict(driver_number=1,date='2026-07-05T12:00:00Z',rpm=100)], 'location':[]},
+                             session_metadata={'session_key':1,'meeting_key':1})
+        self.assertEqual(len(commits), 1)
+        self.assertEqual(db.execute('SELECT count(*) FROM car_data').fetchone(), (1,))
 
-    def test_upload_retry_is_bounded_and_transport_only(self):
-        from unittest.mock import patch
-        from turso_serverless import OperationalError
-        for message, attempts in [('request to https://example.test failed: timeout', 3),
-                                  ('HTTP status 401', 1), ('SQLITE_BUSY', 1)]:
-            with self.subTest(message=message):
-                with patch.object(load, '_session_once', side_effect=OperationalError(message)) as upload, patch.object(load, 'sleep'):
-                    with self.assertRaises(OperationalError):
-                        load.session(object(), 1, [], {})
-                self.assertEqual(upload.call_count, attempts)
+    def test_schema_has_only_original_tables_and_no_version_tracking(self):
+        db = sqlite3.connect(':memory:')
+        self.addCleanup(db.close)
+        load.initialize(db)
+        names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        self.assertEqual(names, {
+            'meetings', 'pipeline_runs', 'sessions', 'session_drivers',
+            'straight_configurations', 'straight_zones', 'circuit_points',
+            'circuit_corners', 'straight_coordinates', 'car_data', 'location',
+        })
+        self.assertEqual(db.execute("SELECT name FROM sqlite_master WHERE type='view'").fetchall(), [])
+
+    def test_versioned_schema_is_refused_without_mutation(self):
+        db = sqlite3.connect(':memory:')
+        self.addCleanup(db.close)
+        db.execute('CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY)')
+        db.execute('INSERT INTO schema_migrations VALUES (1)')
+        db.commit()
+        with self.assertRaisesRegex(ValueError, 'fresh database'):
+            load.initialize(db)
+        self.assertEqual(db.execute('SELECT version FROM schema_migrations').fetchall(), [(1,)])
 
     def test_legacy_refusal(self):
         db=sqlite3.connect(':memory:')
@@ -181,7 +181,7 @@ class RegressionTests(unittest.TestCase):
         load.initialize(db)
         load.initialize(db)
         self.assertEqual(db.execute('SELECT marker FROM __turso_internal_mvcc_meta').fetchone()[0], 'preserve')
-        self.assertEqual(db.execute('SELECT version FROM schema_migrations').fetchall(), [(1,),(2,)])
+        self.assertEqual(db.execute("SELECT name FROM sqlite_master WHERE name='schema_migrations'").fetchall(), [])
 
     def test_internal_table_does_not_hide_legacy_schema(self):
         db = sqlite3.connect(':memory:')

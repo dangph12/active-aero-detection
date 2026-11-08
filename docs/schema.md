@@ -1,6 +1,6 @@
 # Relational ETL schema
 
-schema.sql is the canonical initial migration, version 1. Initialization refuses legacy unversioned tables. Foreign keys are required.
+schema.sql is the single canonical schema for fresh databases. There are no migrations or schema-version tables. Initialization is repeatable on the same layout and refuses incompatible schemas without modifying them. Foreign keys are required.
 
 Keys use OpenF1 identifiers. Drivers are session-scoped. Telemetry references (session_key, driver_number). sessions.loaded_run_id identifies the successful run producing current data; pipeline_runs retains all attempts.
 
@@ -28,6 +28,17 @@ Run python -m server.main --meeting-key 1289. ETL fills meeting metadata without
 
 Verify transactions against a disposable TursoDB database before cutover. Restore old credentials and the previous code revision to roll back. No old database or archive is automatically migrated or deleted.
 
-## Version 2: staged publication
-Run python -m server.db.init to apply additive docs/schema-v2.sql. Existing tables are retained. Telemetry readers must use current_car_data and current_location; drivers use current_drivers. New uploads use dataset_* tables, not legacy telemetry tables. Never read dataset_* without selecting the session active_dataset_id.
-Each upload gets a UUID; chunks commit independently on short-lived connections. Count verification and the session pointer update publish a completed upload. Failed uploads remain unpublished and never replace current data. There is no automatic retry or resume: a rerun starts a new UUID. Retain old and incomplete datasets for now; automatic cleanup is not implemented. No local files are required.
+## Session replacement
+Both Turso and explicit offline SQLite output use the same original tables:
+session_drivers, car_data and location. Each session replacement deletes its old
+telemetry and drivers, updates session metadata, inserts all replacement rows,
+verifies stream counts, and commits once. Any error before commit rolls back the
+entire replacement, including earlier batches. Other sessions remain unchanged.
+No dataset staging tables, active-dataset pointers, or current-data views exist.
+Read telemetry directly from car_data and location; read drivers from session_drivers.
+
+A transport failure at commit is reported without replaying the transaction,
+because its outcome may be unknown. For bulk ingestion without remote write
+timeouts, generate the explicit offline SQLite artifact and import it manually.
+Existing versioned databases are not migrated: create a fresh database and retain
+the previous database and code revision if rollback is needed.

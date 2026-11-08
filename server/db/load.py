@@ -3,7 +3,7 @@ from pathlib import Path
 from datetime import datetime, UTC
 from contextlib import contextmanager
 import logging
-from time import monotonic, sleep
+from time import monotonic
 
 log = logging.getLogger(__name__)
 
@@ -67,22 +67,35 @@ def enable_foreign_keys(db):
         raise RuntimeError('Foreign key enforcement is required')
 
 def initialize(db):
+    """Create the single fresh schema; never upgrade an existing layout."""
     enable_foreign_keys(db)
-    names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall()}
-    names.discard('__turso_internal_mvcc_meta')
-    if names and 'schema_migrations' not in names:
-        raise ValueError('Legacy unversioned schema: use a fresh database')
-    versions = [row[0] for row in db.execute('SELECT version FROM schema_migrations ORDER BY version').fetchall()] if 'schema_migrations' in names else []
-    if versions not in ([], [1], [1,2]):
-        raise ValueError('Unsupported schema version')
-    for version, filename in ((1,'schema.sql'),(2,'schema-v2.sql')):
-        if version in versions:
-            continue
-        with db:
-            for statement in (Path(__file__).resolve().parents[2] / 'docs' / filename).read_text().split(';'):
-                if statement.strip():
-                    db.execute(statement)
-            db.execute('INSERT INTO schema_migrations VALUES (?)',(version,))
+    statements = [
+        statement.strip()
+        for statement in (Path(__file__).resolve().parents[2] / 'docs' / 'schema.sql').read_text().split(';')
+        if statement.strip()
+    ]
+    # Compare canonical definitions so repeat initialization is a no-op and
+    # incompatible/partial schemas are refused before any writes.
+    expected = {}
+    for statement in statements:
+        definition = statement[statement.index('CREATE '):]
+        kind, name = definition.split()[1:3]
+        expected[(kind.lower(), name)] = ' '.join(definition.split())
+    actual = {
+        (kind, name): ' '.join(sql.split())
+        for kind, name, sql in db.execute(
+            "SELECT type,name,sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%'"
+        ).fetchall()
+        if name != '__turso_internal_mvcc_meta'
+    }
+    if actual:
+        if actual != expected:
+            raise ValueError('Incompatible schema: use a fresh database')
+        return
+    with db:
+        for statement in statements:
+            db.execute(statement)
+
 
 def upsert(db, table, values, keys):
     columns = list(values)
@@ -112,88 +125,36 @@ def counters(db, run_id, counts):
         db.execute('UPDATE pipeline_runs SET '+','.join(c+'_count='+c+'_count+?' for c in COUNTERS)+' WHERE run_id=?',[counts.get(c,0) for c in COUNTERS]+[run_id])
 
 def session(db, key, drivers, streams, *, run_id=None, session_metadata=None):
-    """Retry transport failures with a fresh dataset, never replay a COMMIT."""
-    from turso_serverless import OperationalError
-    for attempt in range(1, 4):
-        try:
-            return _session_once(db, key, drivers, streams, run_id=run_id,
-                                 session_metadata=session_metadata)
-        except OperationalError as exc:
-            # Restrict retries to the driver's HTTP transport failures. SQL,
-            # constraints, authentication and protocol errors must surface.
-            message = str(exc)
-            if not (message.startswith('request to ') and ' failed: ' in message) or attempt == 3:
-                raise
-            log.warning('Session upload transport failure session=%s attempt=%d/3; '
-                        'retrying with a fresh dataset in %ds', key, attempt, attempt)
-            sleep(attempt)
-
-
-def _session_once(db, key, drivers, streams, *, run_id=None, session_metadata=None):
-    """Upload immutable chunks, then atomically switch the active dataset."""
-    from uuid import uuid4
-    dataset = uuid4().hex
-    # In-memory SQLite injection keeps offline tests deterministic. Runtime always
-    # gets an independent remote connection for each committed chunk.
-    import sqlite3
-    @contextmanager
-    def operation():
-        if isinstance(db, sqlite3.Connection):
-            yield db
-        else:
-            with connection() as current:
-                yield current
-    expected = {kind:len(streams[kind]) for kind in ('car_data','location')}
-    with operation() as current:
-        with current:
-            current.execute('INSERT INTO session_datasets VALUES (?,?,?,?,?,?)',(dataset,key,run_id,'uploading',expected['car_data'],expected['location']))
-            cols=('driver_number','full_name','first_name','last_name','name_acronym','team_name','team_colour','country_code','headshot_url')
-            insert_rows(current,'dataset_drivers',('dataset_id',)+cols,[[dataset]+[driver.get(c) for c in cols] for driver in drivers])
-    for kind in ('car_data','location'):
-        fields=('rpm','speed','throttle','brake','n_gear') if kind=='car_data' else ('x','y','z')
-        columns=('dataset_id','driver_number','timestamp')+fields
-        size=900//len(columns)
-        rows=streams[kind]
-        for start in range(0,len(rows),size):
-            values=[[dataset,row['driver_number'],datetime.fromisoformat(row['date']).astimezone(UTC).isoformat(timespec='microseconds')]+[row.get(f) for f in fields] for row in rows[start:start+size]]
-            from turso_serverless import OperationalError
-            for attempt in range(1, 6):
-                try:
-                    with operation() as current:
-                        # A lost COMMIT response may mean the entire chunk is
-                        # already durable. This dataset has one writer, and
-                        # each chunk commits atomically; verify before replay.
-                        if attempt > 1:
-                            count = current.execute(
-                                f'SELECT count(*) FROM dataset_{kind} WHERE dataset_id=?',
-                                (dataset,)).fetchone()[0]
-                            if count == start + len(values):
-                                log.info('Upload commit confirmed session=%s stream=%s rows=%d', key, kind, count)
-                                break
-                            if count != start:
-                                raise ValueError('Unexpected dataset row count during recovery')
-                        with current:
-                            insert_rows(current,'dataset_'+kind,columns,values)
-                    break
-                except OperationalError as exc:
-                    message = str(exc)
-                    if not (message.startswith('request to ') and ' failed: ' in message) or attempt == 5:
-                        raise
-                    delay = min(2 ** attempt, 16)
-                    log.warning('Upload chunk transport failure session=%s stream=%s offset=%d attempt=%d/5; checking commit on a fresh connection in %ds',
-                                key, kind, start, attempt, delay)
-                    sleep(delay)
-            if start==0 or (start//size+1)%50==0 or start+size>=len(rows):
-                log.info('Upload committed session=%s dataset=%s stream=%s rows=%d/%d (not published)',key,dataset,kind,min(start+size,len(rows)),len(rows))
-    with operation() as current:
-        with current:
-            for kind in ('car_data','location'):
-                count=current.execute(f'SELECT count(*) FROM dataset_{kind} WHERE dataset_id=?',(dataset,)).fetchone()[0]
-                if count!=expected[kind]:
-                    raise ValueError('Dataset row count mismatch')
-            s=session_metadata
-            values={c:s.get(c) for c in ('session_key','meeting_key','session_name','session_type','date_start','date_end','gmt_offset')}
-            values.update(active_dataset_id=dataset,loaded_run_id=run_id)
-            current.execute("UPDATE session_datasets SET state='complete' WHERE dataset_id=?",(dataset,))
-            upsert(current,'sessions',values,['session_key'])
-    log.info('Dataset published session=%s dataset=%s',key,dataset)
+    """Replace one session atomically, including every telemetry batch."""
+    metadata = session_metadata
+    values = {c: metadata.get(c) for c in (
+        'session_key','meeting_key','session_name','session_type',
+        'date_start','date_end','gmt_offset'
+    )}
+    if values['session_key'] != key:
+        raise ValueError('Session metadata key does not match write')
+    values['loaded_run_id'] = run_id
+    with db:
+        for table in ('car_data', 'location', 'session_drivers'):
+            db.execute(f'DELETE FROM {table} WHERE session_key=?', (key,))
+        upsert(db, 'sessions', values, ['session_key'])
+        columns = ('driver_number','full_name','first_name','last_name','name_acronym',
+                   'team_name','team_colour','country_code','headshot_url')
+        insert_rows(db, 'session_drivers', ('session_key',) + columns,
+                    [[key] + [driver.get(c) for c in columns] for driver in drivers])
+        for kind in ('car_data', 'location'):
+            fields = ('rpm','speed','throttle','brake','n_gear') if kind == 'car_data' else ('x','y','z')
+            columns = ('session_key','driver_number','timestamp') + fields
+            size = 900 // len(columns)
+            for start in range(0, len(streams[kind]), size):
+                rows = [
+                    [key, row['driver_number'],
+                     datetime.fromisoformat(row['date']).astimezone(UTC).isoformat(timespec='microseconds')]
+                    + [row.get(field) for field in fields]
+                    for row in streams[kind][start:start + size]
+                ]
+                insert_rows(db, kind, columns, rows)
+            count = db.execute(f'SELECT count(*) FROM {kind} WHERE session_key=?', (key,)).fetchone()[0]
+            if count != len(streams[kind]):
+                raise ValueError('Session row count mismatch')
+    log.info('Session replacement committed session=%s', key)

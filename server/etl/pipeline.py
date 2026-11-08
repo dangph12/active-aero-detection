@@ -8,18 +8,31 @@ from .config import database_config
 
 
 
-def run(meeting_key):
+def run(meeting_key, *, offline=False):
 
     client = extract.Client()
+    exporter = None
     with load.connection() as db:
         config = database_config(db, meeting_key)
-        run_id = db.execute(
-            "INSERT INTO pipeline_runs(meeting_key,status,started_at) VALUES (?, ?, ?)",
-            (meeting_key, "running", load.now()),
-        ).lastrowid
-        db.commit()
+        if not offline:
+            run_id = db.execute(
+                "INSERT INTO pipeline_runs(meeting_key,status,started_at) VALUES (?, ?, ?)",
+                (meeting_key, "running", load.now()),
+            ).lastrowid
+            db.commit()
+    if offline:
+        from server.db.export import SqliteExport
+        exporter = SqliteExport(meeting_key, config)
+    connection = exporter.connection if exporter else load.connection
 
     try:
+        if exporter:
+            with connection() as db:
+                with db:
+                    run_id = db.execute(
+                        "INSERT INTO pipeline_runs(meeting_key,status,started_at) VALUES (?, ?, ?)",
+                        (meeting_key, "running", load.now()),
+                    ).lastrowid
         meetings = client.fetch("meetings", meeting_key=meeting_key)
         if len(meetings) != 1 or meetings[0]["meeting_key"] != meeting_key:
             raise ValueError("Expected exactly one matching meeting")
@@ -34,7 +47,7 @@ def run(meeting_key):
             raise ValueError("No eligible sessions")
         circuit = client.get(meeting["circuit_info_url"])
         coordinates = transform.calculate(circuit, config)
-        with load.connection() as db:
+        with connection() as db:
             with db:
                 load.meeting(db, meeting)
             load.geometry(db, meeting_key, circuit, coordinates)
@@ -66,18 +79,25 @@ def run(meeting_key):
                     ):
                         raise ValueError("Response identifiers do not match request")
                     cleaned, quarantine, report = transform.clean(rows, kind, dates)
-                    with load.connection() as db:
+                    with connection() as db:
                         load.counters(db, run_id, report["counts"])
                     del quarantine
                     streams[kind].extend(cleaned)
                     print(key, number, kind, report["counts"])
-            with load.connection() as db:
+            with connection() as db:
                 load.session(db, key, drivers, streams, run_id=run_id, session_metadata=dict(s, meeting_key=meeting_key))
 
-        with load.connection() as db:
+        with connection() as db:
             with db:
                 db.execute("UPDATE pipeline_runs SET status=?, finished_at=? WHERE run_id=?", ("complete", load.now(), run_id))
-    except Exception as exc:
+        if exporter:
+            return exporter.finish()
+    except BaseException as exc:
+        if exporter:
+            exporter.abort()
+            raise
+        if not isinstance(exc, Exception):
+            raise
         try:
             with load.connection() as db:
                 with db:
