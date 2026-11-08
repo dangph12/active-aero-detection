@@ -9,7 +9,7 @@ from . import load
 
 class SqliteExport:
     def __init__(self, meeting_key, config, directory=None):
-        directory = Path(directory) if directory is not None else Path(__file__).resolve().parents[2] / 'storage' / 'artifacts'
+        directory = Path(directory).resolve() if directory is not None else Path(__file__).resolve().parents[2] / 'storage' / 'artifacts'
         directory.mkdir(parents=True, exist_ok=True)
         self.path = directory / f'meeting-{meeting_key}-{uuid4().hex}.db'
         self.partial = self.path.with_suffix('.db.partial')

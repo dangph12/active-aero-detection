@@ -1,17 +1,18 @@
 """Complete SQLite artifacts using disposable databases and mocked extraction."""
 import shutil
+import json
 import sqlite3
 import tempfile
 import unittest
-from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from itertools import product
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from server.db import load
 from server.db.export import SqliteExport
 from server.etl import pipeline
-from server.etl.config import database_config
+from server.etl.config import database_config, offline_config
 from server.main import build_parser
 
 
@@ -78,15 +79,15 @@ class SqliteExportTests(unittest.TestCase):
             finally:
                 db.close()
 
-    def test_pipeline_reads_only_and_failure_cleanup(self):
-        for fail in (False, True):
-            with self.subTest(fail=fail), tempfile.TemporaryDirectory() as directory:
-                config_db = self.database()
-                statements = []
-                config_db.set_trace_callback(statements.append)
-                @contextmanager
-                def connection():
-                    yield config_db
+    def test_pipeline_never_connects_to_turso_and_failure_cleanup(self):
+        for source, fail in product(('file', 'directory'), (False, True)):
+            with self.subTest(source=source, fail=fail), tempfile.TemporaryDirectory() as directory:
+                config_path = Path(directory) / 'input with spaces' / 'config.json'
+                config_path.parent.mkdir()
+                config_path.write_text(json.dumps(CONFIG), encoding='utf-8')
+                original = config_path.read_bytes()
+                output_dir = Path(directory) / 'output with spaces'
+                config_input = config_path if source == 'file' else config_path.parent
                 client = MagicMock()
                 client.fetch.side_effect = [
                     [{'meeting_key':1,'circuit_info_url':'test'}],
@@ -99,15 +100,14 @@ class SqliteExportTests(unittest.TestCase):
                     if fail:
                         raise ValueError('synthetic transformation failure')
                     return [{'driver_number':3,'date':'2026-07-05T12:00:00Z'}], [], {'counts':{'input':1,'output':1}}
-                def exporter(key, config):
-                    return SqliteExport(key, config, directory)
-                with patch.object(load, 'connection', connection), patch.object(pipeline.extract, 'Client', return_value=client), patch.object(pipeline.transform, 'calculate', return_value=coordinates), patch.object(pipeline.transform, 'clean', side_effect=clean), patch('server.db.export.SqliteExport', side_effect=exporter), patch.object(load, 'session', wraps=load.session) as session:
+                with patch.dict('os.environ', {}, clear=True), patch.object(load, 'connection', side_effect=AssertionError('Turso connection attempted')), patch.object(load, 'connect', side_effect=AssertionError('Turso connection attempted')), patch.object(pipeline.extract, 'Client', return_value=client), patch.object(pipeline.transform, 'calculate', return_value=coordinates), patch.object(pipeline.transform, 'clean', side_effect=clean), patch.object(load, 'session', wraps=load.session) as session:
                     if fail:
                         with self.assertRaisesRegex(ValueError, 'synthetic transformation failure'):
-                            pipeline.run(1, offline=True)
-                        self.assertEqual(list(Path(directory).iterdir()), [])
+                            pipeline.run(1, offline=True, offline_config=config_input, output_dir=output_dir)
+                        self.assertEqual(list(output_dir.iterdir()), [])
                     else:
-                        path = pipeline.run(1, offline=True)
+                        path = pipeline.run(1, offline=True, offline_config=config_input, output_dir=output_dir)
+                        self.assertEqual(path.parent, output_dir)
                         session.assert_called_once()
                         target = sqlite3.connect(path)
                         try:
@@ -115,8 +115,40 @@ class SqliteExportTests(unittest.TestCase):
                             self.assertEqual(target.execute('SELECT count(*) FROM location').fetchone(), (1,))
                         finally:
                             target.close()
-                self.assertTrue(statements)
-                self.assertTrue(all(sql.startswith('SELECT ') for sql in statements), statements)
+                self.assertEqual(config_path.read_bytes(), original)
+
+    def test_config_file_and_directory_validation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config = root / 'config.json'
+            config.write_text(json.dumps(CONFIG), encoding='utf-8-sig')
+            (root / 'circuits.json').write_text('{"x":[1],"y":[2]}')
+            self.assertEqual(offline_config(root, 1), CONFIG)
+            self.assertEqual(offline_config(config, 1), CONFIG)
+            with self.assertRaisesRegex(ValueError, 'meeting_key'):
+                offline_config(config, 2)
+            with self.assertRaisesRegex(ValueError, 'found 0 matches.*Candidates:'):
+                offline_config(root, 2)
+            (root / 'duplicate.json').write_text(json.dumps(CONFIG))
+            with self.assertRaisesRegex(ValueError, 'found 2 matches.*config.json.*duplicate.json'):
+                offline_config(root, 1)
+            config.write_text('{bad json')
+            with self.assertRaisesRegex(ValueError, 'Invalid offline configuration'):
+                offline_config(config, 1)
+            with self.assertRaises(FileNotFoundError):
+                offline_config(root / 'missing.json', 1)
+
+    def test_invalid_config_fails_before_fetch_or_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / 'invalid.json'
+            config.write_text(json.dumps(dict(CONFIG, circuitLengthM=-1)))
+            output = Path(directory) / 'output'
+            with patch.object(pipeline.extract, 'Client') as client, patch.object(load, 'connection') as remote:
+                with self.assertRaisesRegex(ValueError, 'Invalid offline configuration'):
+                    pipeline.run(1, offline=True, offline_config=config, output_dir=output)
+                client.assert_not_called()
+                remote.assert_not_called()
+            self.assertFalse(output.exists())
 
     def test_initialization_failure_cleans_artifacts(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -143,9 +175,28 @@ class SqliteExportTests(unittest.TestCase):
     def test_cli_defaults_and_forwarding(self):
         from server import main
         self.assertFalse(build_parser().parse_args(['--meeting-key','1']).offline)
-        with patch('sys.argv', ['main','--meeting-key','1','--offline']), patch.object(main, 'run', return_value=Path('export.db')) as run:
+        with patch('sys.argv', ['main','--meeting-key','1','--offline','--offline-config','input dir','--output-dir','output dir']), patch.object(main, 'run', return_value=Path('export.db')) as run:
             main.main()
-        run.assert_called_once_with(1, offline=True)
+        run.assert_called_once_with(1, offline=True, offline_config=Path('input dir'), output_dir=Path('output dir'))
+
+    def test_offline_arguments_require_each_other(self):
+        import io
+        from contextlib import redirect_stderr
+        from server import main
+        for extra in (['--offline'], ['--offline-config','config.json'], ['--output-dir','output']):
+            with self.subTest(extra=extra), patch('sys.argv', ['main','--meeting-key','1'] + extra), patch.object(main, 'run') as run, redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit) as error:
+                    main.main()
+                self.assertEqual(error.exception.code, 2)
+                run.assert_not_called()
+
+    def test_default_output_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            fake_module = Path(directory) / 'server' / 'db' / 'export.py'
+            with patch('server.db.export.__file__', str(fake_module)):
+                output = SqliteExport(1, CONFIG)
+            self.assertEqual(output.path.parent, Path(directory) / 'storage' / 'artifacts')
+            output.abort()
 
 
 if __name__ == '__main__':

@@ -4,28 +4,33 @@ from datetime import timedelta, timezone
 
 from . import extract, transform
 from server.db import load
-from .config import database_config
+from .config import database_config, offline_config as read_offline_config
 
 
 
-def run(meeting_key, *, offline=False):
+def run(meeting_key, *, offline=False, offline_config=None, output_dir=None):
 
-    client = extract.Client()
+    if offline and offline_config is None:
+        raise ValueError('Offline mode requires --offline-config')
+    if not offline and (offline_config is not None or output_dir is not None):
+        raise ValueError('--offline-config and --output-dir require --offline')
     exporter = None
-    with load.connection() as db:
-        config = database_config(db, meeting_key)
-        if not offline:
+    if offline:
+        config = read_offline_config(offline_config, meeting_key)
+        from server.db.export import SqliteExport
+        exporter = SqliteExport(meeting_key, config, directory=output_dir)
+    else:
+        with load.connection() as db:
+            config = database_config(db, meeting_key)
             run_id = db.execute(
                 "INSERT INTO pipeline_runs(meeting_key,status,started_at) VALUES (?, ?, ?)",
                 (meeting_key, "running", load.now()),
             ).lastrowid
             db.commit()
-    if offline:
-        from server.db.export import SqliteExport
-        exporter = SqliteExport(meeting_key, config)
     connection = exporter.connection if exporter else load.connection
 
     try:
+        client = extract.Client()
         if exporter:
             with connection() as db:
                 with db:

@@ -1,10 +1,36 @@
 """Manual configuration loading and validation."""
 import json
+from pathlib import Path
 from . import transform
 
 def read_config(config_file, meeting_key):
     config = json.loads(config_file.read_text(encoding="utf-8-sig"))
     return validate_config(config, meeting_key)
+
+
+def offline_config(path, meeting_key):
+    """Read an explicit file or discover one matching config in a directory."""
+    path = Path(path)
+    if path.is_dir():
+        candidates = sorted(path.glob('*.json'))
+        matches = []
+        for candidate in candidates:
+            try:
+                value = json.loads(candidate.read_text(encoding='utf-8-sig'))
+            except (ValueError, OSError) as exc:
+                raise ValueError(f'Cannot read JSON file {candidate}: {exc}') from exc
+            if (isinstance(value, dict) and value.get('meeting_key') == meeting_key
+                    and {'circuitLengthM', 'source', 'zones'} <= value.keys()):
+                matches.append(candidate)
+        if len(matches) != 1:
+            listed = ', '.join(str(p) for p in (matches or candidates)) or '(no JSON files)'
+            raise ValueError(f'Expected one configuration for meeting {meeting_key} in {path}; '
+                             f'found {len(matches)} matches. Candidates: {listed}')
+        path = matches[0]
+    try:
+        return read_config(path, meeting_key)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError(f'Invalid offline configuration {path}: {exc}') from exc
 
 def validate_config(config, meeting_key):
     if config['meeting_key'] != meeting_key:

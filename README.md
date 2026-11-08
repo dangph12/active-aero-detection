@@ -7,9 +7,23 @@ Initialize schema: python -m server.db.init
 Run ingestion: python server/main.py --meeting-key 1289
 Offline checks: python server/tests/test_regression.py
 
-Export a complete SQLite database: `python server/main.py --meeting-key 1289 --offline`.
-This still reads straight-zone configuration from Turso and fetches OpenF1 data,
-but all writes use the shared database writer against a new local SQLite file.
+Export a complete SQLite database without Turso:
+
+```powershell
+python server/main.py --meeting-key 1289 --offline --offline-config "storage/British Grand Prix" --output-dir "storage/artifacts"
+```
+
+Offline mode reads straight-zone configuration locally and fetches OpenF1 data.
+It requires no Turso connection, credentials or .env file; OpenF1 connectivity
+is still required. All writes use the shared writer against a new SQLite file.
+`--offline-config` is required and accepts a JSON file or directory. A directory
+is searched only at its top level for one configuration matching the meeting key;
+unrelated valid JSON is ignored and missing/ambiguous matches are errors.
+`--output-dir` is optional and defaults to repository-relative `storage/artifacts`.
+Explicit relative paths use the current working directory. Output directories
+are created as needed and input files remain untouched. Both options require
+`--offline`. To select the configuration explicitly, use
+`--offline-config "storage/British Grand Prix/silverstone-2026.json"`.
 The uniquely named `storage/artifacts/meeting-1289-<unique-id>.db` includes the
 complete single schema (tables, indexes and constraints; no version tracking),
 this meeting's configuration, metadata, geometry, drivers, telemetry, counters
@@ -29,7 +43,7 @@ Artifact checks: `python -m unittest server.tests.test_sqlite_export`.
 
 Before ingestion, enter relational configuration using the SQL in docs/schema.md. Legacy JSON payload tables are no longer supported.
 
-By default the pipeline reads configuration from Turso, fetches OpenF1 in memory, and writes clean telemetry, metadata, aggregate counts and status to Turso. Raw responses are discarded. Normal mode creates no local database, replica, or JSON output. Archived files in storage/ remain untouched; explicit SQLite exports go only to storage/artifacts/. Old CLI file flags and ACTIVE_AERO_STORAGE are no longer used.
+By default the pipeline reads configuration from Turso, fetches OpenF1 in memory, and writes clean telemetry, metadata, aggregate counts and status to Turso. Raw responses are discarded. Normal mode creates no local database, replica, or JSON output. Archived files in storage/ remain untouched; explicit SQLite exports use the selected output directory. Old CLI file flags and ACTIVE_AERO_STORAGE are no longer used.
 
 Initialize a dedicated test database and verify transactions there before production cutover. Historical archive import is not automatic. Keep the archive and previous code revision for rollback. API, detector, and clients remain placeholders.
 
