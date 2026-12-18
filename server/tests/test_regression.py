@@ -172,13 +172,13 @@ class RegressionTests(unittest.TestCase):
         with self.assertRaises(sqlite3.IntegrityError):
             load.session(db, 1, [{'driver_number': 1}], {'car_data': rows + rows, 'location': []},
                          run_id=1, session_metadata={'session_key': 1, 'meeting_key': 1})
-        self.assertEqual(db.execute('SELECT count(*) FROM car_data').fetchone()[0], 1)
-        self.assertEqual(db.execute('SELECT loaded_run_id FROM sessions').fetchone()[0], 1)
+        self.assertEqual(db.execute('SELECT count(*) FROM car_data').fetchone(), (1,))
+        self.assertEqual(db.execute('SELECT loaded_run_id FROM sessions').fetchone(), (1,))
         many = [dict(driver_number=1, date=f'2026-07-05T12:{i//60:02d}:{i%60:02d}+00:00', rpm=100) for i in range(200)]
         with self.assertRaises(sqlite3.IntegrityError):
             load.session(db, 1, [{'driver_number': 1}], {'car_data': many + [many[0]], 'location': []},
                          run_id=1, session_metadata={'session_key': 1, 'meeting_key': 1})
-        self.assertEqual(db.execute('SELECT count(*) FROM car_data').fetchone()[0], 1)
+        self.assertEqual(db.execute('SELECT count(*) FROM car_data').fetchone(), (1,))
 
     def test_session_does_not_replay_a_lost_commit_response(self):
         from unittest.mock import patch
@@ -256,7 +256,7 @@ class RegressionTests(unittest.TestCase):
 
     def test_silverstone_config_matches_integer_meeting_key(self):
         config = read_config(ROOT / 'storage/British Grand Prix/silverstone-2026.json', 1289)
-        self.assertEqual(config['meeting_key'], 1289)
+        self.assertEqual(config.get('meeting_key'), 1289)
 
     def test_http_client_uses_application_user_agent(self):
         self.assertEqual(Client().http.headers['User-Agent'], 'active-aero-detection/1.0')
@@ -306,7 +306,7 @@ class RegressionTests(unittest.TestCase):
         self.addCleanup(db.close)
         db.execute('CREATE TABLE samples(a INTEGER PRIMARY KEY,b TEXT)')
         load.insert_rows(db, 'samples', ('a', 'b'), [(i, str(i)) for i in range(1001)])
-        self.assertEqual(db.execute('SELECT count(*) FROM samples').fetchone()[0], 1001)
+        self.assertEqual(db.execute('SELECT count(*) FROM samples').fetchone(), (1001,))
 
     def test_laps_storage_and_replacement(self):
         db = FakePgConnection()

@@ -61,11 +61,13 @@ def _start_run(meeting_key):
     with load.connection() as db:
         config = database_config(db, meeting_key)
         with db.transaction():
-            run_id = db.execute(
+            row = db.execute(
                 "INSERT INTO pipeline_runs(meeting_key,status,started_at) VALUES (%s, %s, %s) RETURNING run_id",
                 (meeting_key, "running", load.now()),
-            ).fetchone()[0]
-    return config, run_id
+            ).fetchone()
+    if row is None:
+        raise RuntimeError("Failed to create pipeline run")
+    return config, row[0]
 
 
 def _load_meeting_geometry(meeting_key, meeting, circuit, coordinates):

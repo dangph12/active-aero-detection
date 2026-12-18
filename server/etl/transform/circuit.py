@@ -2,7 +2,7 @@
 
 import bisect
 import math
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 
 class ZoneConfig(TypedDict):
@@ -14,6 +14,7 @@ class ZoneConfig(TypedDict):
 class StraightModeConfig(TypedDict):
     circuitLengthM: float
     source: str
+    meeting_key: NotRequired[int]
     zones: dict[str, ZoneConfig]
 
 

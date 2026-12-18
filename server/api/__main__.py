@@ -20,6 +20,8 @@ def _json_response(start_response, status, payload, extra_headers=()):
 def _fetch_meetings():
     with connection() as db:
         cursor = db.execute('SELECT * FROM meetings ORDER BY meeting_key')
+        if cursor.description is None:
+            return []
         columns = [column[0] for column in cursor.description]
         return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
 

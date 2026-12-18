@@ -264,14 +264,16 @@ def _insert_telemetry_stream(db, key, kind, stream_rows):
         for row in stream_rows
     ]
     insert_rows(db, kind, columns, rows)
-    count = db.execute(f'SELECT count(*) FROM {kind} WHERE session_key=%s', (key,)).fetchone()[0]
-    if count != len(stream_rows):
+    row = db.execute(f'SELECT count(*) FROM {kind} WHERE session_key=%s', (key,)).fetchone()
+    if row is None or row[0] != len(stream_rows):
         raise ValueError('Session row count mismatch')
 
 
 def session(db, key, drivers, streams, *, run_id=None, session_metadata=None, laps=None):
     """Replace one session atomically, including drivers, laps, and every telemetry stream."""
     metadata = session_metadata
+    if metadata is None:
+        raise ValueError('Session metadata is required')
     values = {c: metadata.get(c) for c in (
         'session_key', 'meeting_key', 'session_name', 'session_type',
         'date_start', 'date_end', 'gmt_offset',
