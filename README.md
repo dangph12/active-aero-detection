@@ -6,7 +6,6 @@ The environment template is `server/.env.example`. Copy it to `server/.env` and 
 Initialize schema: `python -m server.db.init`
 Run ingestion: `python server/main.py --meeting-key 1289`
 Offline checks: `python server/tests/test_regression.py`
-API checks: `python -m unittest server.tests.test_api`
 
 Before ingestion, enter relational configuration using the SQL in `docs/schema.md`.
 
