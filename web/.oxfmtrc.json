@@ -1,0 +1,5 @@
+{
+  "semi": false,
+  "singleQuote": true,
+  "ignorePatterns": ["server/db/migrations/**", ".nuxt/**", ".output/**", "pnpm-lock.yaml"]
+}

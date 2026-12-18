@@ -1,0 +1,1102 @@
+{
+  "id": "00000000-0000-0000-0000-000000000000",
+  "prevId": "",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.meetings": {
+      "name": "meetings",
+      "schema": "",
+      "columns": {
+        "meeting_key": {
+          "name": "meeting_key",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "circuit_key": {
+          "name": "circuit_key",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "circuit_name": {
+          "name": "circuit_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "meeting_name": {
+          "name": "meeting_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "meeting_official_name": {
+          "name": "meeting_official_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "year": {
+          "name": "year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "location": {
+          "name": "location",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "country_key": {
+          "name": "country_key",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "country_name": {
+          "name": "country_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_start": {
+          "name": "date_start",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_end": {
+          "name": "date_end",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {},
+      "policies": {},
+      "isRLSEnabled": false
+    },
+    "public.pipeline_runs": {
+      "name": "pipeline_runs",
+      "schema": "",
+      "columns": {
+        "run_id": {
+          "name": "run_id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "byDefault",
+            "name": "pipeline_runs_run_id_seq",
+            "increment": "1",
+            "minValue": "1",
+            "maxValue": "2147483647",
+            "startWith": "1",
+            "cache": "1",
+            "cycle": false,
+            "schema": "public"
+          }
+        },
+        "meeting_key": {
+          "name": "meeting_key",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "detail": {
+          "name": "detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "input_count": {
+          "name": "input_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "output_count": {
+          "name": "output_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "quarantined_count": {
+          "name": "quarantined_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "exact_duplicates_count": {
+          "name": "exact_duplicates_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "outside_race_date_count": {
+          "name": "outside_race_date_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "leading_zero_rpm_count": {
+          "name": "leading_zero_rpm_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "zero_coordinates_count": {
+          "name": "zero_coordinates_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "runs_meeting": {
+          "name": "runs_meeting",
+          "columns": [
+            {
+              "expression": "meeting_key",
+              "asc": true,
+              "nulls": "last",
+              "opclass": "int4_ops",
+              "isExpression": false
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pipeline_runs_meeting_key_fkey": {
+          "name": "pipeline_runs_meeting_key_fkey",
+          "tableFrom": "pipeline_runs",
+          "tableTo": "meetings",
+          "schemaTo": "public",
+          "columnsFrom": [
+            "meeting_key"
+          ],
+          "columnsTo": [
+            "meeting_key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "pipeline_runs_status_check": {
+          "name": "pipeline_runs_status_check",
+          "value": "status = ANY (ARRAY['running'::text, 'complete'::text, 'failed'::text])"
+        },
+        "pipeline_runs_input_count_check": {
+          "name": "pipeline_runs_input_count_check",
+          "value": "input_count >= 0"
+        },
+        "pipeline_runs_output_count_check": {
+          "name": "pipeline_runs_output_count_check",
+          "value": "output_count >= 0"
+        },
+        "pipeline_runs_quarantined_count_check": {
+          "name": "pipeline_runs_quarantined_count_check",
+          "value": "quarantined_count >= 0"
+        },
+        "pipeline_runs_exact_duplicates_count_check": {
+          "name": "pipeline_runs_exact_duplicates_count_check",
+          "value": "exact_duplicates_count >= 0"
+        },
+        "pipeline_runs_outside_race_date_count_check": {
+          "name": "pipeline_runs_outside_race_date_count_check",
+          "value": "outside_race_date_count >= 0"
+        },
+        "pipeline_runs_leading_zero_rpm_count_check": {
+          "name": "pipeline_runs_leading_zero_rpm_count_check",
+          "value": "leading_zero_rpm_count >= 0"
+        },
+        "pipeline_runs_zero_coordinates_count_check": {
+          "name": "pipeline_runs_zero_coordinates_count_check",
+          "value": "zero_coordinates_count >= 0"
+        }
+      },
+      "policies": {},
+      "isRLSEnabled": false
+    },
+    "public.sessions": {
+      "name": "sessions",
+      "schema": "",
+      "columns": {
+        "session_key": {
+          "name": "session_key",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "meeting_key": {
+          "name": "meeting_key",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "session_name": {
+          "name": "session_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "session_type": {
+          "name": "session_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_start": {
+          "name": "date_start",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "date_end": {
+          "name": "date_end",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gmt_offset": {
+          "name": "gmt_offset",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "loaded_run_id": {
+          "name": "loaded_run_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "sessions_meeting": {
+          "name": "sessions_meeting",
+          "columns": [
+            {
+              "expression": "meeting_key",
+              "asc": true,
+              "nulls": "last",
+              "opclass": "int4_ops",
+              "isExpression": false
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sessions_meeting_key_fkey": {
+          "name": "sessions_meeting_key_fkey",
+          "tableFrom": "sessions",
+          "tableTo": "meetings",
+          "schemaTo": "public",
+          "columnsFrom": [
+            "meeting_key"
+          ],
+          "columnsTo": [
+            "meeting_key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "sessions_loaded_run_id_fkey": {
+          "name": "sessions_loaded_run_id_fkey",
+          "tableFrom": "sessions",
+          "tableTo": "pipeline_runs",
+          "schemaTo": "public",
+          "columnsFrom": [
+            "loaded_run_id"
+          ],
+          "columnsTo": [
+            "run_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {},
+      "policies": {},
+      "isRLSEnabled": false
+    },
+    "public.straight_configurations": {
+      "name": "straight_configurations",
+      "schema": "",
+      "columns": {
+        "meeting_key": {
+          "name": "meeting_key",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "circuit_length_m": {
+          "name": "circuit_length_m",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "straight_configurations_meeting_key_fkey": {
+          "name": "straight_configurations_meeting_key_fkey",
+          "tableFrom": "straight_configurations",
+          "tableTo": "meetings",
+          "schemaTo": "public",
+          "columnsFrom": [
+            "meeting_key"
+          ],
+          "columnsTo": [
+            "meeting_key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "straight_configurations_circuit_length_m_check": {
+          "name": "straight_configurations_circuit_length_m_check",
+          "value": "circuit_length_m > (0)::double precision"
+        },
+        "straight_configurations_source_check": {
+          "name": "straight_configurations_source_check",
+          "value": "length(source) > 0"
+        }
+      },
+      "policies": {},
+      "isRLSEnabled": false
+    },
+    "public.circuit_points": {
+      "name": "circuit_points",
+      "schema": "",
+      "columns": {
+        "meeting_key": {
+          "name": "meeting_key",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "point_index": {
+          "name": "point_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "x": {
+          "name": "x",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "y": {
+          "name": "y",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "circuit_points_meeting_key_fkey": {
+          "name": "circuit_points_meeting_key_fkey",
+          "tableFrom": "circuit_points",
+          "tableTo": "meetings",
+          "schemaTo": "public",
+          "columnsFrom": [
+            "meeting_key"
+          ],
+          "columnsTo": [
+            "meeting_key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "circuit_points_pkey": {
+          "name": "circuit_points_pkey",
+          "columns": [
+            "point_index",
+            "meeting_key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "circuit_points_point_index_check": {
+          "name": "circuit_points_point_index_check",
+          "value": "point_index >= 0"
+        }
+      },
+      "policies": {},
+      "isRLSEnabled": false
+    },
+    "public.circuit_corners": {
+      "name": "circuit_corners",
+      "schema": "",
+      "columns": {
+        "meeting_key": {
+          "name": "meeting_key",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "corner_number": {
+          "name": "corner_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "x": {
+          "name": "x",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "y": {
+          "name": "y",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "circuit_corners_meeting_key_fkey": {
+          "name": "circuit_corners_meeting_key_fkey",
+          "tableFrom": "circuit_corners",
+          "tableTo": "meetings",
+          "schemaTo": "public",
+          "columnsFrom": [
+            "meeting_key"
+          ],
+          "columnsTo": [
+            "meeting_key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "circuit_corners_pkey": {
+          "name": "circuit_corners_pkey",
+          "columns": [
+            "meeting_key",
+            "corner_number"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {},
+      "policies": {},
+      "isRLSEnabled": false
+    },
+    "public.straight_zones": {
+      "name": "straight_zones",
+      "schema": "",
+      "columns": {
+        "meeting_key": {
+          "name": "meeting_key",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "zone_code": {
+          "name": "zone_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "corner_number": {
+          "name": "corner_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "normal_grip_offset_m": {
+          "name": "normal_grip_offset_m",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "low_grip_offset_m": {
+          "name": "low_grip_offset_m",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "straight_zones_meeting_key_fkey": {
+          "name": "straight_zones_meeting_key_fkey",
+          "tableFrom": "straight_zones",
+          "tableTo": "straight_configurations",
+          "schemaTo": "public",
+          "columnsFrom": [
+            "meeting_key"
+          ],
+          "columnsTo": [
+            "meeting_key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "straight_zones_pkey": {
+          "name": "straight_zones_pkey",
+          "columns": [
+            "zone_code",
+            "meeting_key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {},
+      "policies": {},
+      "isRLSEnabled": false
+    },
+    "public.location": {
+      "name": "location",
+      "schema": "",
+      "columns": {
+        "session_key": {
+          "name": "session_key",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "driver_number": {
+          "name": "driver_number",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "timestamp": {
+          "name": "timestamp",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "x": {
+          "name": "x",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "y": {
+          "name": "y",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "z": {
+          "name": "z",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "location_session_key_driver_number_fkey": {
+          "name": "location_session_key_driver_number_fkey",
+          "tableFrom": "location",
+          "tableTo": "session_drivers",
+          "schemaTo": "public",
+          "columnsFrom": [
+            "session_key",
+            "driver_number"
+          ],
+          "columnsTo": [
+            "session_key",
+            "driver_number"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "location_pkey": {
+          "name": "location_pkey",
+          "columns": [
+            "timestamp",
+            "session_key",
+            "driver_number"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {},
+      "policies": {},
+      "isRLSEnabled": false
+    },
+    "public.straight_coordinates": {
+      "name": "straight_coordinates",
+      "schema": "",
+      "columns": {
+        "meeting_key": {
+          "name": "meeting_key",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "zone_code": {
+          "name": "zone_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "grip_mode": {
+          "name": "grip_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "x": {
+          "name": "x",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "y": {
+          "name": "y",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "coordinate_scale": {
+          "name": "coordinate_scale",
+          "type": "double precision",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "estimated": {
+          "name": "estimated",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "straight_coordinates_meeting_key_zone_code_fkey": {
+          "name": "straight_coordinates_meeting_key_zone_code_fkey",
+          "tableFrom": "straight_coordinates",
+          "tableTo": "straight_zones",
+          "schemaTo": "public",
+          "columnsFrom": [
+            "meeting_key",
+            "zone_code"
+          ],
+          "columnsTo": [
+            "meeting_key",
+            "zone_code"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "straight_coordinates_pkey": {
+          "name": "straight_coordinates_pkey",
+          "columns": [
+            "zone_code",
+            "meeting_key",
+            "grip_mode"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "straight_coordinates_grip_mode_check": {
+          "name": "straight_coordinates_grip_mode_check",
+          "value": "grip_mode = ANY (ARRAY['normal'::text, 'low'::text])"
+        },
+        "straight_coordinates_coordinate_scale_check": {
+          "name": "straight_coordinates_coordinate_scale_check",
+          "value": "coordinate_scale > (0)::double precision"
+        },
+        "straight_coordinates_estimated_check": {
+          "name": "straight_coordinates_estimated_check",
+          "value": "estimated = ANY (ARRAY[0, 1])"
+        }
+      },
+      "policies": {},
+      "isRLSEnabled": false
+    },
+    "public.car_data": {
+      "name": "car_data",
+      "schema": "",
+      "columns": {
+        "session_key": {
+          "name": "session_key",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "driver_number": {
+          "name": "driver_number",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "timestamp": {
+          "name": "timestamp",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rpm": {
+          "name": "rpm",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "speed": {
+          "name": "speed",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "throttle": {
+          "name": "throttle",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "brake": {
+          "name": "brake",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "n_gear": {
+          "name": "n_gear",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "car_data_session_key_driver_number_fkey": {
+          "name": "car_data_session_key_driver_number_fkey",
+          "tableFrom": "car_data",
+          "tableTo": "session_drivers",
+          "schemaTo": "public",
+          "columnsFrom": [
+            "session_key",
+            "driver_number"
+          ],
+          "columnsTo": [
+            "session_key",
+            "driver_number"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "car_data_pkey": {
+          "name": "car_data_pkey",
+          "columns": [
+            "timestamp",
+            "session_key",
+            "driver_number"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {},
+      "policies": {},
+      "isRLSEnabled": false
+    },
+    "public.session_drivers": {
+      "name": "session_drivers",
+      "schema": "",
+      "columns": {
+        "session_key": {
+          "name": "session_key",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "driver_number": {
+          "name": "driver_number",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "full_name": {
+          "name": "full_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "first_name": {
+          "name": "first_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_name": {
+          "name": "last_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name_acronym": {
+          "name": "name_acronym",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "team_name": {
+          "name": "team_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "team_colour": {
+          "name": "team_colour",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "country_code": {
+          "name": "country_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "headshot_url": {
+          "name": "headshot_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "session_drivers_session_key_fkey": {
+          "name": "session_drivers_session_key_fkey",
+          "tableFrom": "session_drivers",
+          "tableTo": "sessions",
+          "schemaTo": "public",
+          "columnsFrom": [
+            "session_key"
+          ],
+          "columnsTo": [
+            "session_key"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "session_drivers_pkey": {
+          "name": "session_drivers_pkey",
+          "columns": [
+            "session_key",
+            "driver_number"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {},
+      "policies": {},
+      "isRLSEnabled": false
+    },
+    "public.laps": {
+      "name": "laps",
+      "schema": "",
+      "columns": {
+        "session_key": {
+          "name": "session_key",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "driver_number": {
+          "name": "driver_number",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "lap_number": {
+          "name": "lap_number",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "date_start": {
+          "name": "date_start",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lap_duration": {
+          "name": "lap_duration",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "duration_sector_1": {
+          "name": "duration_sector_1",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "duration_sector_2": {
+          "name": "duration_sector_2",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "duration_sector_3": {
+          "name": "duration_sector_3",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "i1_speed": {
+          "name": "i1_speed",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "i2_speed": {
+          "name": "i2_speed",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "st_speed": {
+          "name": "st_speed",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_pit_out_lap": {
+          "name": "is_pit_out_lap",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "laps_session_key_driver_number_fkey": {
+          "name": "laps_session_key_driver_number_fkey",
+          "tableFrom": "laps",
+          "tableTo": "session_drivers",
+          "schemaTo": "public",
+          "columnsFrom": [
+            "session_key",
+            "driver_number"
+          ],
+          "columnsTo": [
+            "session_key",
+            "driver_number"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "laps_pkey": {
+          "name": "laps_pkey",
+          "columns": [
+            "session_key",
+            "lap_number",
+            "driver_number"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "laps_lap_number_check": {
+          "name": "laps_lap_number_check",
+          "value": "lap_number > 0"
+        }
+      },
+      "policies": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "tables": {}
+  }
+}
