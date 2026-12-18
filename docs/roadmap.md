@@ -1,94 +1,114 @@
-Active Aero (X-mode) Detection - Research & Implementation Roadmap
-Phase 1 - Data collection and inspection
-Objective: Understand what data is available before designing the detection algorithm.
-- Collect OpenF1 car telemetry for the 2026 Silverstone Race.
-- Collect location data for all cars.
-- Collect lap and session metadata.
-- Inspect timestamps, sampling frequency and missing values.
-- Identify available signals and their limitations.
-Deliverable: Data inventory and quality report.
-Phase 2 - Physical dynamics and aerodynamic model
-Objective: Understand the expected telemetry signature of X-mode.
-- Study longitudinal vehicle dynamics.
-- Understand aerodynamic drag and CdA.
-- Establish Z-mode and X-mode drag assumptions.
-- Estimate expected acceleration difference across speeds.
-- Account for engine power, electrical power, rolling resistance and track gradient.
-- Perform ΔCd sensitivity analysis.
-Deliverable: Physical acceleration model and expected X-mode signal.
-Phase 3 - Residual analysis and identifiability
-Objective: Determine whether X-mode can be distinguished from other acceleration changes.
-- Calculate observed longitudinal acceleration.
-- Establish the predicted Z-mode acceleration baseline.
-- Analyze residual distributions.
-- Measure outside-zone residual noise.
-- Investigate incorrect \(k_Z\) estimation.
-- Compare absolute residual detection with change-point detection.
-- Investigate tow, wind and power variation as confounding factors.
-Deliverable: Identifiability assessment and candidate detection signal.
-Phase 4 - Signal processing
-Objective: Prepare telemetry for reliable detection within 2 seconds.
-- Handle irregular timestamps.
-- Investigate numerical differentiation.
-- Compare causal filtering methods.
-- Evaluate Savitzky-Golay filtering.
-- Quantify filtering delay and noise reduction.
-- Investigate gear-shift and braking masks.
-Deliverable: Telemetry preprocessing specification.
-Phase 5 - Detection algorithm and state machine
-Objective: Design the actual deterministic detector.
-- Define detection conditions and thresholds.
-- Investigate change-point detection.
-- Implement three states: Z_CONFIRMED, X_CONFIRMED, UNKNOWN.
-- Define transition and hysteresis rules.
-- Handle masked samples and lap-boundary initialization.
-- Separate unconstrained and zone-constrained detection.
-Deliverable: Detection algorithm specification.
-Phase 6 - Synthetic validation (V0)
-Objective: Test whether the algorithm works under controlled conditions.
-- Generate synthetic Z-mode and X-mode trajectories.
-- Sweep ΔCd across plausible ranges.
-- Simulate power ramps and actuation delays.
-- Simulate wind, tow and track gradients.
-- Include incorrect aerodynamic parameters.
-- Include negative controls where X-mode never activates.
-- Measure false positives, missed detections and latency.
-Deliverable: Synthetic validation report.
-Phase 7 - Real telemetry validation (V1)
-Objective: Evaluate detection behavior against FIA spatial constraints.
-- Run unconstrained detection first.
-- Compare detected intervals with FIA activation zones.
-- Measure containment and non-zone control rates.
-- Evaluate different circuits using their individual configurations.
-- Identify unexplained detections and missed intervals.
-Deliverable: FIA-zone consistency report.
-Phase 8 - Independent video validation (V1b)
-Objective: Evaluate actual X-mode detection against independently verified activation events.
-- Collect onboard video.
-- Manually label activation timestamps.
-- Synchronize video and telemetry independently of acceleration residuals.
-- Compare predicted and observed activation times.
-- Evaluate detection latency and event-level accuracy.
-- Report synchronization uncertainty and sample size.
-Deliverable: Ground-truth evaluation report.
-Phase 9 - Performance evaluation and sensitivity analysis
-Objective: Determine whether the detector meets its requirements.
-- Evaluate the 2-second latency target.
-- Measure precision, recall and false-positive rate.
-- Evaluate detection performance across speed ranges.
-- Analyze sensitivity to ΔCd and detection thresholds.
-- Quantify unknown and not-evaluable intervals.
-- Document operational limitations.
-Deliverable: Final performance and limitations report.
+# Lộ trình nghiên cứu & triển khai — Phát hiện Active Aero (X-mode)
 
-Phase overview
-Phase	Main focus	Output
-1	Data	Data inventory
-2	Physics	Acceleration model
-3	Identifiability	Detection feasibility
-4	Signal processing	Preprocessing specification
-5	Algorithm	Detector design
-6	Synthetic testing	V0
-7	FIA comparison	V1
-8	Video ground truth	V1b
-9	Performance	Final evaluation
+## Giai đoạn 1 — Thu thập và kiểm tra dữ liệu (đã xong)
+**Mục tiêu:** Hiểu rõ dữ liệu đang có trước khi thiết kế thuật toán phát hiện.
+- Thu thập telemetry xe từ OpenF1 cho chặng Silverstone 2026.
+- Thu thập dữ liệu vị trí (`location`) của tất cả các xe.
+- Thu thập metadata của vòng đua (`lap`) và phiên chạy (`session`).
+- Kiểm tra mốc thời gian, tần số lấy mẫu và các giá trị bị thiếu.
+- Xác định các tín hiệu có sẵn và giới hạn của từng tín hiệu.
+
+**Đầu ra:** Báo cáo kiểm kê và đánh giá chất lượng dữ liệu.
+
+## Giai đoạn 2 — Động lực học và mô hình khí động học
+**Mục tiêu:** Hiểu dấu hiệu đặc trưng của X-mode trên dữ liệu telemetry.
+- Nghiên cứu động lực học theo phương dọc của xe đua.
+- Tìm hiểu lực cản khí động học và đại lượng `CdA`.
+- Thiết lập giả định hệ số cản cho Z-mode và X-mode.
+- Ước lượng độ chênh lệch gia tốc kỳ vọng theo các dải tốc độ.
+- Tính đến công suất động cơ, công suất điện, lực cản lăn và độ dốc đường đua.
+- Phân tích độ nhạy theo `ΔCd`.
+
+**Đầu ra:** Mô hình gia tốc vật lý và tín hiệu X-mode kỳ vọng.
+
+## Giai đoạn 3 — Phân tích phần dư và khả năng nhận diện
+**Mục tiêu:** Xác định xem X-mode có tách biệt được khỏi các thay đổi gia tốc khác hay không.
+- Tính gia tốc dọc quan sát được từ dữ liệu thực tế.
+- Xây dựng đường cơ sở gia tốc dự đoán ở trạng thái Z-mode.
+- Phân tích phân phối phần dư (residual).
+- Đo mức nhiễu phần dư bên ngoài các vùng mở cánh.
+- Khảo sát ảnh hưởng khi ước lượng sai hệ số `k_Z`.
+- So sánh phương pháp ngưỡng phần dư tuyệt đối với phát hiện điểm chuyển (change-point detection).
+- Khảo sát các yếu tố gây nhiễu như núp gió (tow), gió ngoài trời và thay đổi công suất.
+
+**Đầu ra:** Đánh giá khả năng nhận diện và đề xuất tín hiệu phát hiện ứng viên.
+
+## Giai đoạn 4 — Xử lý tín hiệu
+**Mục tiêu:** Tiền xử lý telemetry để phát hiện tin cậy trong vòng 2 giây.
+- Xử lý mốc thời gian lấy mẫu không đều.
+- Khảo sát các phương pháp lấy đạo hàm số.
+- So sánh các bộ lọc nhân quả (causal filter).
+- Đánh giá bộ lọc Savitzky-Golay.
+- Định lượng độ trễ lọc và mức độ giảm nhiễu.
+- Nghiên cứu mặt nạ loại trừ lúc chuyển số và lúc phanh.
+
+**Đầu ra:** Đặc tả tiền xử lý dữ liệu telemetry.
+
+## Giai đoạn 5 — Thuật toán phát hiện và máy trạng thái
+**Mục tiêu:** Thiết kế bộ phát hiện tất định (deterministic detector).
+- Định nghĩa điều kiện và ngưỡng phát hiện.
+- Nghiên cứu phát hiện điểm chuyển (change-point detection).
+- Triển khai 3 trạng thái: `Z_CONFIRMED`, `X_CONFIRMED`, `UNKNOWN`.
+- Xây dựng quy tắc chuyển trạng thái và độ trễ chống rung (hysteresis).
+- Xử lý các mẫu bị che (masked samples) và khởi tạo lại ở ranh giới vòng đua.
+- Tách riêng chế độ phát hiện tự do (unconstrained) và có ràng buộc vùng FIA (zone-constrained).
+
+**Đầu ra:** Đặc tả thuật toán phát hiện.
+
+## Giai đoạn 6 — Kiểm chứng trên dữ liệu mô phỏng (V0)
+**Mục tiêu:** Kiểm tra xem thuật toán có hoạt động đúng trong điều kiện kiểm soát được hay không.
+- Tạo các quỹ đạo mô phỏng cho Z-mode và X-mode.
+- Quét `ΔCd` qua các khoảng giá trị hợp lý.
+- Mô phỏng độ tăng công suất và độ trễ cơ cấu đóng mở cánh.
+- Mô phỏng gió, núp gió và độ dốc đường đua.
+- Thử nghiệm trường hợp tham số khí động học bị sai lệch.
+- Đưa vào các mẫu đối chứng âm (không bao giờ bật X-mode).
+- Đo tỉ lệ báo nhầm (false positive), bỏ sót (missed detection) và độ trễ.
+
+**Đầu ra:** Báo cáo kiểm chứng mô phỏng (V0).
+
+## Giai đoạn 7 — Kiểm chứng trên telemetry thực tế (V1)
+**Mục tiêu:** Đánh giá hành vi bộ phát hiện so với ràng buộc không gian của FIA.
+- Chạy phát hiện tự do (không ràng buộc vùng) trước.
+- So sánh các khoảng phát hiện được với vùng kích hoạt của FIA.
+- Đo tỉ lệ nằm trong vùng cho phép và tỉ lệ báo ngoài vùng.
+- Đánh giá trên nhiều đường đua khác nhau theo cấu hình riêng của từng chặng.
+- Phân tích các lần phát hiện bất thường và các khoảng bị bỏ sót.
+
+**Đầu ra:** Báo cáo mức độ phù hợp với vùng FIA (V1).
+
+## Giai đoạn 8 — Kiểm chứng độc lập bằng video (V1b)
+**Mục tiêu:** Đối chiếu kết quả phát hiện X-mode với các sự kiện mở cánh được xác nhận độc lập.
+- Thu thập video từ camera gắn trên xe (onboard).
+- Gắn nhãn thủ công thời điểm mở cánh.
+- Đồng bộ video và telemetry độc lập với phần dư gia tốc.
+- So sánh thời điểm dự đoán với thời điểm quan sát thực tế.
+- Đánh giá độ trễ phát hiện và độ chính xác theo từng sự kiện.
+- Báo cáo sai số đồng bộ và cỡ mẫu.
+
+**Đầu ra:** Báo cáo đánh giá đối chiếu thực tế (V1b).
+
+## Giai đoạn 9 — Đánh giá hiệu năng và phân tích độ nhạy
+**Mục tiêu:** Kết luận bộ phát hiện có đạt các yêu cầu đề ra hay không.
+- Đánh giá mục tiêu độ trễ tối đa 2 giây.
+- Đo precision, recall và tỉ lệ báo nhầm (false-positive rate).
+- Đánh giá hiệu năng theo từng dải tốc độ.
+- Phân tích độ nhạy theo `ΔCd` và các ngưỡng phát hiện.
+- Định lượng các khoảng `UNKNOWN` và khoảng không thể đánh giá.
+- Ghi nhận rõ các giới hạn vận hành.
+
+**Đầu ra:** Báo cáo tổng kết hiệu năng và giới hạn hệ thống.
+
+## Tổng quan các giai đoạn
+
+| Giai đoạn | Trọng tâm | Đầu ra |
+| --- | --- | --- |
+| 1 | Dữ liệu | Kiểm kê dữ liệu |
+| 2 | Vật lý | Mô hình gia tốc |
+| 3 | Khả năng nhận diện | Đánh giá tính khả thi |
+| 4 | Xử lý tín hiệu | Đặc tả tiền xử lý |
+| 5 | Thuật toán | Thiết kế bộ phát hiện |
+| 6 | Kiểm thử mô phỏng | V0 |
+| 7 | Đối chiếu vùng FIA | V1 |
+| 8 | Đối chiếu video thực tế | V1b |
+| 9 | Hiệu năng | Đánh giá tổng kết |
