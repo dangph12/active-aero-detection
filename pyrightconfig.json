@@ -1,0 +1,8 @@
+{
+  "venvPath": "server",
+  "venv": ".venv",
+  "pythonVersion": "3.13",
+  "typeCheckingMode": "basic",
+  "include": ["server"],
+  "exclude": ["server/.venv", "**/__pycache__"]
+}
