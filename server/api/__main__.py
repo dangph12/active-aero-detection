@@ -6,27 +6,35 @@ from wsgiref.simple_server import make_server
 from server.db.load import connection
 
 
-def application(environ, start_response):
-    headers = [('Content-Type', 'application/json; charset=utf-8')]
-    if environ.get('PATH_INFO') != '/meetings':
-        status, payload = '404 Not Found', {'error': 'Not found'}
-    elif environ.get('REQUEST_METHOD') != 'GET':
-        status, payload = '405 Method Not Allowed', {'error': 'Use GET'}
-        headers.append(('Allow', 'GET'))
-    else:
-        try:
-            with connection() as db:
-                cursor = db.execute('SELECT * FROM meetings ORDER BY meeting_key')
-                columns = [column[0] for column in cursor.description]
-                payload = [dict(zip(columns, row)) for row in cursor.fetchall()]
-            status = '200 OK'
-        except Exception:
-            # Driver errors may contain connection details; never expose them.
-            status, payload = '503 Service Unavailable', {'error': 'Database unavailable'}
+def _json_response(start_response, status, payload, extra_headers=()):
     body = json.dumps(payload).encode('utf-8')
-    headers.append(('Content-Length', str(len(body))))
+    headers = [
+        ('Content-Type', 'application/json; charset=utf-8'),
+        *extra_headers,
+        ('Content-Length', str(len(body))),
+    ]
     start_response(status, headers)
     return [body]
+
+
+def _fetch_meetings():
+    with connection() as db:
+        cursor = db.execute('SELECT * FROM meetings ORDER BY meeting_key')
+        columns = [column[0] for column in cursor.description]
+        return [dict(zip(columns, row, strict=True)) for row in cursor.fetchall()]
+
+
+def application(environ, start_response):
+    if environ.get('PATH_INFO') != '/meetings':
+        return _json_response(start_response, '404 Not Found', {'error': 'Not found'})
+    if environ.get('REQUEST_METHOD') != 'GET':
+        return _json_response(start_response, '405 Method Not Allowed', {'error': 'Use GET'}, [('Allow', 'GET')])
+    try:
+        payload = _fetch_meetings()
+    except Exception:
+        # Driver errors may contain connection details; never expose them.
+        return _json_response(start_response, '503 Service Unavailable', {'error': 'Database unavailable'})
+    return _json_response(start_response, '200 OK', payload)
 
 
 def main():

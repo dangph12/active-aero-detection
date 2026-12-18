@@ -1,14 +1,16 @@
 """Manual configuration loading and validation."""
 import json
+from typing import cast
+
 from . import transform
 
 
-def read_config(config_file, meeting_key):
+def read_config(config_file, meeting_key) -> transform.StraightModeConfig:
     config = json.loads(config_file.read_text(encoding="utf-8-sig"))
     return validate_config(config, meeting_key)
 
 
-def validate_config(config, meeting_key):
+def validate_config(config, meeting_key) -> transform.StraightModeConfig:
     if config['meeting_key'] != meeting_key:
         raise ValueError('Configuration meeting_key does not match command')
     if transform.coordinate_number(config['circuitLengthM']) <= 0 or not config['source'] or not config['zones']:
@@ -19,10 +21,10 @@ def validate_config(config, meeting_key):
         for grip in ('normalGrip', 'lowGrip'):
             if zone[grip] is not None:
                 transform.coordinate_number(zone[grip])
-    return config
+    return cast(transform.StraightModeConfig, config)
 
 
-def database_config(db, meeting_key):
+def database_config(db, meeting_key) -> transform.StraightModeConfig:
     row = db.execute(
         'SELECT circuit_length_m,source FROM straight_configurations WHERE meeting_key=%s',
         (meeting_key,),

@@ -5,6 +5,8 @@ import math
 from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from itertools import pairwise
+
+
 def timestamp(value):
     dt = datetime.fromisoformat(value)
     if dt.tzinfo is None:

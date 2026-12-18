@@ -4,6 +4,7 @@ import bisect
 import math
 from typing import Literal, TypedDict
 
+
 class ZoneConfig(TypedDict):
     corner: int
     normalGrip: float | None
@@ -47,9 +48,9 @@ def calculate(data, config: StraightModeConfig = STRAIGHT_MODE):
     xs, ys = data["x"], data["y"]
     if len(xs) != len(ys) or len(xs) < 2:
         raise ValueError("x/y arrays must match and contain at least two points")
-    points = [(coordinate_number(x), coordinate_number(y)) for x, y in zip(xs, ys)]
+    points = [(coordinate_number(x), coordinate_number(y)) for x, y in zip(xs, ys, strict=True)]
     segments, cumulative = [], [0.0]
-    for a, b in zip(points, points[1:] + points[:1]):
+    for a, b in zip(points, points[1:] + points[:1], strict=True):
         distance = math.hypot(b[0] - a[0], b[1] - a[1])
         if distance:
             segments.append((a, b, distance))

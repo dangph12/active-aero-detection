@@ -26,6 +26,7 @@ class Client:
                 if attempt == 3:
                     raise
                 time.sleep(2**attempt)
+        raise RuntimeError("OpenF1 request exhausted retries")
 
     def fetch(self, endpoint, **params):
         return self.get("https://api.openf1.org/v1/" + endpoint, **params)
