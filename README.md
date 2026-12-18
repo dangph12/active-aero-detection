@@ -5,11 +5,10 @@ The environment template is `server/.env.example`. Copy it to `server/.env` and 
 
 Initialize schema: `python -m server.db.init`
 Run ingestion: `python server/main.py --meeting-key 1289`
-Import archived SQLite artifact: `python -m server.db.import_sqlite "storage/artifacts/meeting-1289-47380f52cbe94ff79398a25de25cea0b.db"`
 Offline checks: `python server/tests/test_regression.py`
 API checks: `python -m unittest server.tests.test_api`
 
-Before ingestion, enter relational configuration using the SQL in `docs/schema.md` (or import an archived SQLite artifact with `server.db.import_sqlite`).
+Before ingestion, enter relational configuration using the SQL in `docs/schema.md`.
 
 The pipeline reads configuration from PostgreSQL, fetches OpenF1 in memory, and streams clean telemetry (`car_data`, `location`), metadata, aggregate counts, and status to PostgreSQL using `COPY` inside a single transaction per session. Raw responses are discarded. Archived files in `storage/` remain untouched.
 
