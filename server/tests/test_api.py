@@ -1,12 +1,12 @@
 """API contract checks using an isolated fixture, never the configured database."""
 import json
-import sqlite3
 import unittest
 from contextlib import contextmanager
 from unittest.mock import patch
 
 from server.api.__main__ import application
 from server.db import load
+from server.tests.test_regression import FakePgConnection
 
 
 class MeetingsApiTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class MeetingsApiTests(unittest.TestCase):
         return response[0], response[1], json.loads(b''.join(body))
 
     def test_all_meetings_and_empty_database(self):
-        db = sqlite3.connect(':memory:')
+        db = FakePgConnection()
         self.addCleanup(db.close)
         load.initialize(db)
 

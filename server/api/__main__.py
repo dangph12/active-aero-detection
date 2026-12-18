@@ -1,4 +1,4 @@
-"""Read-only HTTP API for inspecting the configured Turso database."""
+"""Read-only HTTP API for inspecting the configured PostgreSQL database."""
 import argparse
 import json
 from wsgiref.simple_server import make_server

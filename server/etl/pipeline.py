@@ -1,43 +1,23 @@
-"""Orchestrate extraction, transformation, artifacts and SQLite loading."""
+"""Orchestrate extraction, transformation and PostgreSQL loading."""
 
 from datetime import timedelta, timezone
 
 from . import extract, transform
 from server.db import load
-from .config import database_config, offline_config as read_offline_config
+from .config import database_config
 
 
-
-def run(meeting_key, *, offline=False, offline_config=None, output_dir=None):
-
-    if offline and offline_config is None:
-        raise ValueError('Offline mode requires --offline-config')
-    if not offline and (offline_config is not None or output_dir is not None):
-        raise ValueError('--offline-config and --output-dir require --offline')
-    exporter = None
-    if offline:
-        config = read_offline_config(offline_config, meeting_key)
-        from server.db.export import SqliteExport
-        exporter = SqliteExport(meeting_key, config, directory=output_dir)
-    else:
-        with load.connection() as db:
-            config = database_config(db, meeting_key)
+def run(meeting_key):
+    with load.connection() as db:
+        config = database_config(db, meeting_key)
+        with db.transaction():
             run_id = db.execute(
-                "INSERT INTO pipeline_runs(meeting_key,status,started_at) VALUES (?, ?, ?)",
+                "INSERT INTO pipeline_runs(meeting_key,status,started_at) VALUES (%s, %s, %s) RETURNING run_id",
                 (meeting_key, "running", load.now()),
-            ).lastrowid
-            db.commit()
-    connection = exporter.connection if exporter else load.connection
+            ).fetchone()[0]
 
     try:
         client = extract.Client()
-        if exporter:
-            with connection() as db:
-                with db:
-                    run_id = db.execute(
-                        "INSERT INTO pipeline_runs(meeting_key,status,started_at) VALUES (?, ?, ?)",
-                        (meeting_key, "running", load.now()),
-                    ).lastrowid
         meetings = client.fetch("meetings", meeting_key=meeting_key)
         if len(meetings) != 1 or meetings[0]["meeting_key"] != meeting_key:
             raise ValueError("Expected exactly one matching meeting")
@@ -52,8 +32,8 @@ def run(meeting_key, *, offline=False, offline_config=None, output_dir=None):
             raise ValueError("No eligible sessions")
         circuit = client.get(meeting["circuit_info_url"])
         coordinates = transform.calculate(circuit, config)
-        with connection() as db:
-            with db:
+        with load.connection() as db:
+            with db.transaction():
                 load.meeting(db, meeting)
             load.geometry(db, meeting_key, circuit, coordinates)
         for s in sessions:
@@ -84,29 +64,28 @@ def run(meeting_key, *, offline=False, offline_config=None, output_dir=None):
                     ):
                         raise ValueError("Response identifiers do not match request")
                     cleaned, quarantine, report = transform.clean(rows, kind, dates)
-                    with connection() as db:
+                    with load.connection() as db:
                         load.counters(db, run_id, report["counts"])
                     del quarantine
                     streams[kind].extend(cleaned)
                     print(key, number, kind, report["counts"])
-            with connection() as db:
+            with load.connection() as db:
                 load.session(db, key, drivers, streams, run_id=run_id, session_metadata=dict(s, meeting_key=meeting_key))
 
-        with connection() as db:
-            with db:
-                db.execute("UPDATE pipeline_runs SET status=?, finished_at=? WHERE run_id=?", ("complete", load.now(), run_id))
-        if exporter:
-            return exporter.finish()
-    except BaseException as exc:
-        if exporter:
-            exporter.abort()
-            raise
-        if not isinstance(exc, Exception):
-            raise
+        with load.connection() as db:
+            with db.transaction():
+                db.execute(
+                    "UPDATE pipeline_runs SET status=%s, finished_at=%s WHERE run_id=%s",
+                    ("complete", load.now(), run_id),
+                )
+    except Exception as exc:
         try:
             with load.connection() as db:
-                with db:
-                    db.execute("UPDATE pipeline_runs SET status=?, detail=?, finished_at=? WHERE run_id=?", ("failed", str(exc), load.now(), run_id))
+                with db.transaction():
+                    db.execute(
+                        "UPDATE pipeline_runs SET status=%s, detail=%s, finished_at=%s WHERE run_id=%s",
+                        ("failed", str(exc), load.now(), run_id),
+                    )
         except Exception:
             pass
         raise
