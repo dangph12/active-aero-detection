@@ -1,4 +1,5 @@
 import { asc } from 'drizzle-orm'
+import { createError, defineEventHandler } from 'nuxt/server'
 import { db, schema } from '../db'
 
 export default defineEventHandler(async () => {
