@@ -1,15 +1,15 @@
 """Offline behavior and PostgreSQL persistence regression checks."""
-from contextlib import contextmanager
-from datetime import UTC, date, timedelta, timezone
 import hashlib
 import json
-from pathlib import Path
 import re
 import sqlite3
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import contextmanager
+from datetime import UTC, date, timedelta, timezone
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -182,6 +182,7 @@ class RegressionTests(unittest.TestCase):
 
     def test_session_does_not_replay_a_lost_commit_response(self):
         from unittest.mock import patch
+
         import psycopg
         db = FakePgConnection()
         self.addCleanup(db.close)
@@ -226,7 +227,7 @@ class RegressionTests(unittest.TestCase):
         self.assertEqual(names, {
             'meetings', 'pipeline_runs', 'sessions', 'session_drivers',
             'straight_configurations', 'straight_zones', 'circuit_points',
-            'circuit_corners', 'straight_coordinates', 'car_data', 'location',
+            'circuit_corners', 'straight_coordinates', 'car_data', 'location', 'laps',
         })
         self.assertEqual(views, [])
 
@@ -286,7 +287,7 @@ class RegressionTests(unittest.TestCase):
 
     def test_env_file_loading(self):
         import os
-        from unittest.mock import patch, Mock
+        from unittest.mock import Mock, patch
         driver = Mock()
         with tempfile.TemporaryDirectory() as directory:
             db_module_path = Path(directory) / 'db' / 'load.py'
@@ -307,8 +308,37 @@ class RegressionTests(unittest.TestCase):
         load.insert_rows(db, 'samples', ('a', 'b'), [(i, str(i)) for i in range(1001)])
         self.assertEqual(db.execute('SELECT count(*) FROM samples').fetchone()[0], 1001)
 
+    def test_laps_storage_and_replacement(self):
+        db = FakePgConnection()
+        self.addCleanup(db.close)
+        load.initialize(db)
+        with db.transaction():
+            db.execute('INSERT INTO meetings(meeting_key) VALUES (1)')
+        laps = [
+            {'driver_number': 1, 'lap_number': 1, 'date_start': None, 'lap_duration': None, 'is_pit_out_lap': False},
+            {'driver_number': 1, 'lap_number': 2, 'date_start': '2026-07-05T14:02:00+00:00', 'lap_duration': 90.5, 'st_speed': 312, 'is_pit_out_lap': False},
+            {'driver_number': 1, 'lap_number': 2, 'date_start': '2026-07-05T14:02:00+00:00', 'lap_duration': 90.5},
+            {'driver_number': 99, 'lap_number': 1, 'date_start': None},
+        ]
+        load.session(
+            db, 1, [{'driver_number': 1}], {'car_data': [], 'location': []},
+            session_metadata={'session_key': 1, 'meeting_key': 1}, laps=laps,
+        )
+        rows = db.execute('SELECT lap_number, date_start, lap_duration, st_speed FROM laps ORDER BY lap_number').fetchall()
+        self.assertEqual(rows, [
+            (1, None, None, None),
+            (2, '2026-07-05T14:02:00.000000+00:00', 90.5, 312),
+        ])
+        load.session(
+            db, 1, [{'driver_number': 1}], {'car_data': [], 'location': []},
+            session_metadata={'session_key': 1, 'meeting_key': 1},
+            laps=[{'driver_number': 1, 'lap_number': 3, 'lap_duration': 89.1}],
+        )
+        self.assertEqual(db.execute('SELECT lap_number FROM laps').fetchall(), [(3,)])
+
     def test_pipeline_connections_do_not_span_fetch_or_clean(self):
-        from unittest.mock import patch, MagicMock
+        from unittest.mock import MagicMock, patch
+
         from server.etl import pipeline
         active = []
         connections = []
@@ -330,6 +360,7 @@ class RegressionTests(unittest.TestCase):
                 'meetings': [{'meeting_key': 1, 'circuit_info_url': 'test'}],
                 'sessions': [{'session_key': 2, 'session_name': 'Race', 'gmt_offset': '+00:00:00', 'date_start': '2026-07-05T12:00:00+00:00'}],
                 'drivers': [{'driver_number': 3}],
+                'laps': [{'session_key': 2, 'driver_number': 3, 'lap_number': 1}],
                 'car_data': [{'session_key': 2, 'driver_number': 3}],
                 'location': [{'session_key': 2, 'driver_number': 3}],
             }[endpoint]
@@ -355,7 +386,8 @@ class RegressionTests(unittest.TestCase):
         self.assertEqual(len(connections), 6)
 
     def test_original_failure_survives_status_failure(self):
-        from unittest.mock import patch, MagicMock
+        from unittest.mock import MagicMock, patch
+
         from server.etl import pipeline
         calls = []
 
@@ -381,6 +413,7 @@ class RegressionTests(unittest.TestCase):
         import io
         from contextlib import redirect_stderr
         from unittest.mock import patch
+
         from server import main as cli
         for debug in (False, True):
             stderr = io.StringIO()

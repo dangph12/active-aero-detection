@@ -1,14 +1,20 @@
 """Relational PostgreSQL persistence."""
-from contextlib import contextmanager
-from datetime import datetime, UTC
 import logging
 import os
+from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic
 
 log = logging.getLogger(__name__)
 
 PROGRESS_INTERVAL = 50_000
+
+LAP_COLUMNS = (
+    'session_key', 'driver_number', 'lap_number', 'date_start',
+    'lap_duration', 'duration_sector_1', 'duration_sector_2', 'duration_sector_3',
+    'i1_speed', 'i2_speed', 'st_speed', 'is_pit_out_lap',
+)
 
 
 def now():
@@ -46,6 +52,30 @@ def _schema_statements():
     return [statement.strip() for statement in path.read_text(encoding='utf-8').split(';') if statement.strip()]
 
 
+def _split_column_defs(body):
+    cols, part, depth = [], [], 0
+    for ch in body:
+        depth += (ch == '(') - (ch == ')')
+        if ch == ',' and depth == 0:
+            cols.append(''.join(part).strip())
+            part = []
+            continue
+        part.append(ch)
+    if part:
+        cols.append(''.join(part).strip())
+    return cols
+
+
+def _extract_table_columns(definition):
+    body = definition[definition.index('(') + 1:definition.rindex(')')]
+    col_names = []
+    for item in _split_column_defs(body):
+        first = item.split()[0].upper()
+        if first not in ('PRIMARY', 'FOREIGN', 'UNIQUE', 'CHECK', 'CONSTRAINT'):
+            col_names.append(item.split()[0].lower())
+    return tuple(col_names)
+
+
 def _parse_schema(statements):
     tables = {}
     indexes = set()
@@ -54,71 +84,66 @@ def _parse_schema(statements):
         tokens = definition.split()
         kind, name = tokens[1].lower(), tokens[2].lower()
         if kind == 'table':
-            body = definition[definition.index('(') + 1:definition.rindex(')')]
-            cols = []
-            depth = 0
-            part = []
-            for ch in body:
-                if ch == '(':
-                    depth += 1
-                    part.append(ch)
-                elif ch == ')':
-                    depth -= 1
-                    part.append(ch)
-                elif ch == ',' and depth == 0:
-                    cols.append(''.join(part).strip())
-                    part = []
-                else:
-                    part.append(ch)
-            if part:
-                cols.append(''.join(part).strip())
-            col_names = []
-            for item in cols:
-                first = item.split()[0].upper()
-                if first in ('PRIMARY', 'FOREIGN', 'UNIQUE', 'CHECK', 'CONSTRAINT'):
-                    continue
-                col_names.append(item.split()[0].lower())
-            tables[name] = tuple(col_names)
+            tables[name] = _extract_table_columns(definition)
         elif kind == 'index':
             indexes.add(name)
     return tables, indexes
+
+
+def _validate_existing_schema(db, existing_objects, expected_tables, expected_indexes):
+    views = [name for name, kind in existing_objects if kind != 'BASE TABLE']
+    actual_tables = {name.lower() for name, kind in existing_objects if kind == 'BASE TABLE'}
+    if views or actual_tables != set(expected_tables):
+        raise ValueError('Incompatible schema: use a fresh database')
+    col_rows = db.execute(
+        "SELECT table_name, column_name FROM information_schema.columns "
+        "WHERE table_schema = 'public' ORDER BY table_name, ordinal_position"
+    ).fetchall()
+    actual_columns = {}
+    for table_name, column_name in col_rows:
+        actual_columns.setdefault(table_name.lower(), []).append(column_name.lower())
+    if {k: tuple(v) for k, v in actual_columns.items()} != expected_tables:
+        raise ValueError('Incompatible schema: use a fresh database')
+    actual_indexes = {
+        row[0].lower()
+        for row in db.execute("SELECT indexname FROM pg_indexes WHERE schemaname = 'public'").fetchall()
+    }
+    if not expected_indexes.issubset(actual_indexes):
+        raise ValueError('Incompatible schema: use a fresh database')
 
 
 def initialize(db):
     """Create the single fresh schema; never upgrade an existing layout."""
     statements = _schema_statements()
     expected_tables, expected_indexes = _parse_schema(statements)
-
     existing_objects = db.execute(
         "SELECT table_name, table_type FROM information_schema.tables WHERE table_schema = 'public'"
     ).fetchall()
     if existing_objects:
-        views = [name for name, kind in existing_objects if kind != 'BASE TABLE']
-        actual_tables = {name.lower() for name, kind in existing_objects if kind == 'BASE TABLE'}
-        if views or actual_tables != set(expected_tables):
-            raise ValueError('Incompatible schema: use a fresh database')
-        col_rows = db.execute(
-            "SELECT table_name, column_name FROM information_schema.columns "
-            "WHERE table_schema = 'public' ORDER BY table_name, ordinal_position"
-        ).fetchall()
-        actual_columns = {}
-        for table_name, column_name in col_rows:
-            actual_columns.setdefault(table_name.lower(), []).append(column_name.lower())
-        if {k: tuple(v) for k, v in actual_columns.items()} != expected_tables:
-            raise ValueError('Incompatible schema: use a fresh database')
-        actual_indexes = {
-            row[0].lower()
-            for row in db.execute(
-                "SELECT indexname FROM pg_indexes WHERE schemaname = 'public'"
-            ).fetchall()
-        }
-        if not expected_indexes.issubset(actual_indexes):
-            raise ValueError('Incompatible schema: use a fresh database')
+        _validate_existing_schema(db, existing_objects, expected_tables, expected_indexes)
         return
-
     with db.transaction():
         for statement in statements:
             db.execute(statement)
+
+
+def _log_copy_progress(context, written, total, started):
+    if written == 1 or written % PROGRESS_INTERVAL == 0 or written == total:
+        log.info(
+            "Insert progress %s rows=%d/%d elapsed=%.2fs (uncommitted)",
+            context, written, total, monotonic() - started,
+        )
+
+
+def _stream_copy(db, copy_sql, rows, context, started):
+    total = len(rows)
+    written = 0
+    with db.cursor() as cur, cur.copy(copy_sql) as copy:
+        for row in rows:
+            copy.write_row(row)
+            written += 1
+            _log_copy_progress(context, written, total, started)
+    return written
 
 
 def insert_rows(db, table, columns, rows):
@@ -130,22 +155,12 @@ def insert_rows(db, table, columns, rows):
     if not rows:
         return
     copy_sql = f"COPY {table} ({','.join(columns)}) FROM STDIN"
-    written = 0
     try:
-        with db.cursor() as cur:
-            with cur.copy(copy_sql) as copy:
-                for row in rows:
-                    copy.write_row(row)
-                    written += 1
-                    if written == 1 or written % PROGRESS_INTERVAL == 0 or written == total:
-                        log.info(
-                            "Insert progress %s rows=%d/%d elapsed=%.2fs (uncommitted)",
-                            context, written, total, monotonic() - started,
-                        )
+        _stream_copy(db, copy_sql, rows, context, started)
     except Exception as exc:
         log.error(
-            "Insert failed %s completed_rows=%d elapsed=%.2fs error=%s",
-            context, written, monotonic() - started, type(exc).__name__,
+            "Insert failed %s elapsed=%.2fs error=%s",
+            context, monotonic() - started, type(exc).__name__,
         )
         raise
 
@@ -170,31 +185,35 @@ def meeting(db, value):
     upsert(db, 'meetings', {c: value.get(c) for c in columns}, ['meeting_key'])
 
 
+def _straight_coord_rows(key, coordinates):
+    rows = []
+    for zone, grips in coordinates['zones'].items():
+        for grip, value in grips.items():
+            if value is not None:
+                rows.append((
+                    key, zone, 'normal' if grip == 'normalGrip' else 'low',
+                    value['trackPosition']['x'], value['trackPosition']['y'],
+                    coordinates['coordinateUnitsPerMetre'], int(coordinates['estimated']),
+                ))
+    return rows
+
+
 def geometry(db, key, circuit, coordinates):
     with db.transaction():
         for table in ('straight_coordinates', 'circuit_points', 'circuit_corners'):
             db.execute(f'DELETE FROM {table} WHERE meeting_key=%s', (key,))
         insert_rows(
             db, 'circuit_points', ('meeting_key', 'point_index', 'x', 'y'),
-            [(key, i, x, y) for i, (x, y) in enumerate(zip(circuit['x'], circuit['y']))],
+            [(key, i, x, y) for i, (x, y) in enumerate(zip(circuit['x'], circuit['y'], strict=True))],
         )
         insert_rows(
             db, 'circuit_corners', ('meeting_key', 'corner_number', 'x', 'y'),
             [(key, c['number'], c['trackPosition']['x'], c['trackPosition']['y']) for c in circuit['corners']],
         )
-        coord_rows = []
-        for zone, grips in coordinates['zones'].items():
-            for grip, value in grips.items():
-                if value is not None:
-                    coord_rows.append((
-                        key, zone, 'normal' if grip == 'normalGrip' else 'low',
-                        value['trackPosition']['x'], value['trackPosition']['y'],
-                        coordinates['coordinateUnitsPerMetre'], int(coordinates['estimated']),
-                    ))
         insert_rows(
             db, 'straight_coordinates',
             ('meeting_key', 'zone_code', 'grip_mode', 'x', 'y', 'coordinate_scale', 'estimated'),
-            coord_rows,
+            _straight_coord_rows(key, coordinates),
         )
 
 
@@ -212,8 +231,46 @@ def counters(db, run_id, counts):
         )
 
 
-def session(db, key, drivers, streams, *, run_id=None, session_metadata=None):
-    """Replace one session atomically, including every telemetry stream."""
+def _format_lap_rows(key, laps, known_drivers):
+    rows = []
+    seen = set()
+    for lap in laps:
+        driver = lap.get('driver_number')
+        lap_number = lap.get('lap_number')
+        if driver not in known_drivers or not lap_number or (driver, lap_number) in seen:
+            continue
+        seen.add((driver, lap_number))
+        raw_start = lap.get('date_start')
+        date_start = datetime.fromisoformat(raw_start).astimezone(UTC).isoformat(timespec='microseconds') if raw_start else None
+        rows.append([
+            key, driver, lap_number, date_start,
+            lap.get('lap_duration'), lap.get('duration_sector_1'),
+            lap.get('duration_sector_2'), lap.get('duration_sector_3'),
+            lap.get('i1_speed'), lap.get('i2_speed'), lap.get('st_speed'),
+            lap.get('is_pit_out_lap'),
+        ])
+    return rows
+
+
+def _insert_telemetry_stream(db, key, kind, stream_rows):
+    fields = ('rpm', 'speed', 'throttle', 'brake', 'n_gear') if kind == 'car_data' else ('x', 'y', 'z')
+    columns = ('session_key', 'driver_number', 'timestamp') + fields
+    rows = [
+        [
+            key,
+            row['driver_number'],
+            datetime.fromisoformat(row['date']).astimezone(UTC).isoformat(timespec='microseconds'),
+        ] + [row.get(field) for field in fields]
+        for row in stream_rows
+    ]
+    insert_rows(db, kind, columns, rows)
+    count = db.execute(f'SELECT count(*) FROM {kind} WHERE session_key=%s', (key,)).fetchone()[0]
+    if count != len(stream_rows):
+        raise ValueError('Session row count mismatch')
+
+
+def session(db, key, drivers, streams, *, run_id=None, session_metadata=None, laps=None):
+    """Replace one session atomically, including drivers, laps, and every telemetry stream."""
     metadata = session_metadata
     values = {c: metadata.get(c) for c in (
         'session_key', 'meeting_key', 'session_name', 'session_type',
@@ -222,31 +279,21 @@ def session(db, key, drivers, streams, *, run_id=None, session_metadata=None):
     if values['session_key'] != key:
         raise ValueError('Session metadata key does not match write')
     values['loaded_run_id'] = run_id
+    driver_columns = (
+        'driver_number', 'full_name', 'first_name', 'last_name', 'name_acronym',
+        'team_name', 'team_colour', 'country_code', 'headshot_url',
+    )
+    known_drivers = {driver['driver_number'] for driver in drivers}
     with db.transaction():
-        for table in ('car_data', 'location', 'session_drivers'):
+        for table in ('car_data', 'location', 'laps', 'session_drivers'):
             db.execute(f'DELETE FROM {table} WHERE session_key=%s', (key,))
         upsert(db, 'sessions', values, ['session_key'])
-        driver_columns = (
-            'driver_number', 'full_name', 'first_name', 'last_name', 'name_acronym',
-            'team_name', 'team_colour', 'country_code', 'headshot_url',
-        )
         insert_rows(
             db, 'session_drivers', ('session_key',) + driver_columns,
             [[key] + [driver.get(c) for c in driver_columns] for driver in drivers],
         )
+        if laps:
+            insert_rows(db, 'laps', LAP_COLUMNS, _format_lap_rows(key, laps, known_drivers))
         for kind in ('car_data', 'location'):
-            fields = ('rpm', 'speed', 'throttle', 'brake', 'n_gear') if kind == 'car_data' else ('x', 'y', 'z')
-            columns = ('session_key', 'driver_number', 'timestamp') + fields
-            rows = [
-                [
-                    key,
-                    row['driver_number'],
-                    datetime.fromisoformat(row['date']).astimezone(UTC).isoformat(timespec='microseconds'),
-                ] + [row.get(field) for field in fields]
-                for row in streams[kind]
-            ]
-            insert_rows(db, kind, columns, rows)
-            count = db.execute(f'SELECT count(*) FROM {kind} WHERE session_key=%s', (key,)).fetchone()[0]
-            if count != len(streams[kind]):
-                raise ValueError('Session row count mismatch')
+            _insert_telemetry_stream(db, key, kind, streams[kind])
     log.info('Session replacement committed session=%s', key)
