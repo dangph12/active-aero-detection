@@ -296,10 +296,10 @@ class RegressionTests(unittest.TestCase):
             env_path.write_text('DATABASE_URL=postgresql://user:pass@localhost:5432/file_db\n')
             with patch.object(load, '__file__', str(db_module_path)), patch.dict(os.environ, {}, clear=True), patch.dict(sys.modules, {'psycopg': driver}):
                 load.connect()
-                driver.connect.assert_called_with('postgresql://user:pass@localhost:5432/file_db')
+                driver.connect.assert_called_with('postgresql://user:pass@localhost:5432/file_db', autocommit=True)
                 os.environ['DATABASE_URL'] = 'postgresql://user:pass@localhost:5432/proc_db'
                 load.connect()
-                driver.connect.assert_called_with('postgresql://user:pass@localhost:5432/proc_db')
+                driver.connect.assert_called_with('postgresql://user:pass@localhost:5432/proc_db', autocommit=True)
 
     def test_copy_bulk_insert(self):
         db = FakePgConnection()

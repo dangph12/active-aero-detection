@@ -22,7 +22,7 @@ def connect():
     if not url:
         raise ValueError("DATABASE_URL is required")
     import psycopg
-    return psycopg.connect(url)
+    return psycopg.connect(url, autocommit=True)
 
 
 @contextmanager
