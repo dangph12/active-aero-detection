@@ -1,0 +1,23 @@
+{
+  "max-nesting-depth": {
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python hooks/check_nesting.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python hooks/check_nesting.py",
+        "timeout": 10
+      }
+    ]
+  }
+}
