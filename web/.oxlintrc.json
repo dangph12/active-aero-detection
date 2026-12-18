@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "rules": {
+    "eslint/max-depth": ["error", 3]
+  },
+  "ignorePatterns": ["server/db/migrations/**", ".nuxt/**", ".output/**"]
+}

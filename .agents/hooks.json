@@ -40,5 +40,26 @@
         "timeout": 25
       }
     ]
+  },
+  "web-quality": {
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python hooks/check_web_quality.py",
+            "timeout": 25
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python hooks/check_web_quality.py",
+        "timeout": 25
+      }
+    ]
   }
 }
