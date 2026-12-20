@@ -402,7 +402,7 @@ Tại 300 km/h, cứ mỗi `0.05` thay đổi trong `ΔCd_eff` (tương ứng `�
 
 ## 7. Tích hợp dữ liệu thời tiết & khoảng cách từ OpenF1
 
-> **Ghi chú dữ liệu (TODO — ETL):** Hiện tại pipeline/schema trong [schema.md](schema.md) mới thu thập `car_data`, `location`, `laps`, `sessions` và **chưa kéo `/v1/weather`, `/v1/race_control`, `/v1/intervals`, `/v1/stints`** của OpenF1. Danh sách đầy đủ và thứ tự ưu tiên nằm ở mục 10.
+> **Trạng thái dữ liệu (ETL):** Pipeline và schema trong [schema.sql](schema.sql) / [schema.md](schema.md) **đã hoàn thiện và nạp đầy đủ 4 bảng `/v1/weather`, `/v1/race_control`, `/v1/intervals`, `/v1/stints`** vào PostgreSQL cho cả hai phiên Silverstone 2026 (`Sprint 11321` và `Race 11326`). Chi tiết số bản ghi ở mục 10.2.
 
 ### 7.1. Tính mật độ không khí `ρ(t)` từ `/v1/weather`
 
@@ -523,14 +523,16 @@ Do các giới hạn đã phân tích ở trên (thiếu kênh ERS, sai số `δ
 | `car_data.throttle`, `brake` | Chọn đoạn nhả ga để hiệu chuẩn `k_Z` (mục 8) | |
 | `car_data.drs` | — | **Không có giá trị trong năm 2026**, không dùng được |
 
-### 10.2. Cần kéo thêm từ OpenF1 (TODO — ETL)
+### 10.2. Dữ liệu bổ sung từ OpenF1 (ETL — ĐÃ HOÀN THIỆN)
 
-| Ưu tiên | Endpoint | Dùng cho | Giới hạn đã biết |
+Đã cập nhật schema ([schema.sql](schema.sql), [schema.md](schema.md), Drizzle `web/server/db/schema.ts`), ETL (`server/etl/pipeline.py`, `server/db/load.py`) và nạp vào PostgreSQL cho cả hai phiên Silverstone 2026 (`11321` Sprint & `11326` Race):
+
+| Bảng / Endpoint | Số bản ghi (`11321` / `11326`) | Dùng cho | Lưu ý schema & giới hạn |
 | --- | --- | --- | --- |
-| 1 | `/v1/race_control` | Khoảng `OVERTAKE ENABLED/DISABLED`, cờ, thông báo đường trơn/mưa | Silverstone 2026 không có thông báo về X-mode |
-| 1 | `/v1/weather` | `ρ(t)`, gió, `rainfall` (mục 7) | ~1 phút/mẫu, đo tại 1 điểm |
-| 2 | `/v1/intervals` | Kiểm tra chéo `gap` tính từ `location` | Chỉ có ở phiên đua chính, ~4 s/mẫu |
-| 3 (tùy chọn) | `/v1/stints` | Loại lốp, tuổi lốp (ảnh hưởng `C_rr`) | Có thể bỏ qua cho Silverstone vì dải lốp cứng `C1, C2, C3` ít trôi `C_rr` và sai số `C_rr` ảnh hưởng `< 2.5%` tới `Δa_X` |
+| `race_control` (`/v1/race_control`) | `95` / `250` | Khoảng `OVERTAKE ENABLED/DISABLED`, `VSC` / `SAFETY CAR`, cờ | PK `(session_key, event_index)` để giữ nguyên nhiều sự kiện cùng giây (ví dụ `SAFETY CAR DEPLOYED` và `OVERTAKE DISABLED`) |
+| `weather` (`/v1/weather`) | `79` / `156` | `ρ(t)`, gió, `rainfall` (mục 7) | PK `(session_key, timestamp)`; ~1 phút/mẫu, đo tại 1 điểm |
+| `intervals` (`/v1/intervals`) | `9,414` / `28,253` | Kiểm tra chéo `gap` tính từ `location` | PK `(session_key, driver_number, timestamp)`; tách số giây (`gap_to_leader_s`, `interval_s`) và số vòng bị bắt (`*_laps` từ chuỗi `+N LAP(S)`) |
+| `stints` (`/v1/stints`) | `24` / `73` | Hợp chất lốp (`HARD`/`MEDIUM`/`SOFT`) và tuổi lốp | PK `(session_key, driver_number, stint_number)` |
 
 ### 10.3. Data bên ngoài (chỉ để xác nhận OpenF1)
 
