@@ -77,18 +77,27 @@
 
 **Đầu ra:** Báo cáo mức độ phù hợp với vùng FIA (V1).
 
-## Giai đoạn 8 — Kiểm chứng độc lập bằng video (V1b)
+## Giai đoạn 8 — Giao diện demo & trải nghiệm trực quan (Web Replay)
+**Mục tiêu:** Cho phép cả người không theo dõi F1 bấm **"Bắt đầu"** để cảm nhận trực quan trạng thái Active Aero trên dữ liệu đua thật, đồng thời hỗ trợ soi timeline cho bước kiểm chứng video.
+- Lưu kết quả phát hiện (`Z_CONFIRMED`, `X_CONFIRMED`, `UNKNOWN`, lý do che mẫu và phần dư) vào PostgreSQL.
+- Xây dựng REST API trong `web/server/api/` cấp dữ liệu replay trọn gói theo từng vòng đua.
+- Dựng trang replay duy nhất tại `web/app/pages/index.vue` theo [ui-guidelines.md](ui-guidelines.md): nút **"Bắt đầu"**, thanh tua, bản đồ đường đua SVG, thẻ trạng thái cánh gió và timeline telemetry đồng bộ 60fps.
+- Thu thập phản hồi sớm từ người xem để tinh chỉnh cách truyền đạt và hiển thị trạng thái `UNKNOWN`.
+
+**Đầu ra:** Bản demo Web Replay chạy trên dữ liệu thực tế.
+
+## Giai đoạn 9 — Kiểm chứng độc lập bằng video (V1b)
 **Mục tiêu:** Đối chiếu kết quả phát hiện X-mode với các sự kiện mở cánh được xác nhận độc lập.
 - Thu thập video từ camera gắn trên xe (onboard).
 - Gắn nhãn thủ công thời điểm mở cánh.
-- Đồng bộ video và telemetry độc lập với phần dư gia tốc.
+- Đồng bộ video và telemetry độc lập với phần dư gia tốc (có thể đối chiếu trực quan bằng trang Web Replay ở Giai đoạn 8).
 - So sánh thời điểm dự đoán với thời điểm quan sát thực tế.
 - Đánh giá độ trễ phát hiện và độ chính xác theo từng sự kiện.
 - Báo cáo sai số đồng bộ và cỡ mẫu.
 
 **Đầu ra:** Báo cáo đánh giá đối chiếu thực tế (V1b).
 
-## Giai đoạn 9 — Đánh giá hiệu năng và phân tích độ nhạy
+## Giai đoạn 10 — Đánh giá hiệu năng và phân tích độ nhạy
 **Mục tiêu:** Kết luận bộ phát hiện có đạt các yêu cầu đề ra hay không.
 - Đánh giá mục tiêu độ trễ tối đa 2 giây.
 - Đo precision, recall và tỉ lệ báo nhầm (false-positive rate).
@@ -110,5 +119,6 @@
 | 5 | Thuật toán | Thiết kế bộ phát hiện | Chưa làm |
 | 6 | Kiểm thử mô phỏng | V0 | Chưa làm |
 | 7 | Đối chiếu vùng FIA | V1 | Chưa làm |
-| 8 | Đối chiếu video thực tế | V1b | Chưa làm |
-| 9 | Hiệu năng | Đánh giá tổng kết | Chưa làm |
+| 8 | Giao diện demo (Web Replay) | Demo trực quan & thu thập góp ý | Chưa làm |
+| 9 | Đối chiếu video thực tế | V1b | Chưa làm |
+| 10 | Hiệu năng | Đánh giá tổng kết | Chưa làm |

@@ -561,11 +561,11 @@ Tải tại fia.com → Regulations → FIA Formula One World Championship → 2
 - Luận văn / bài báo CFD về xe F1 thế hệ 2022+ (ví dụ các nhóm ở Politecnico di Milano, UPC, University of Dayton): cho bậc độ lớn của lực cản và downforce từng bộ phận. Lưu ý đây là mô hình CAD đơn giản hóa của luật 2022, không phải xe 2026.
 - Pirelli (thông cáo kỹ thuật lốp 2026): kích thước lốp 275 / 375 mm, đường kính giảm 15 / 10 mm, vẫn vành 18 inch. `C_rr` không được công bố (dùng khoảng ước lượng kỹ thuật `0.010 – 0.015`; chặng Silverstone dùng dải cứng `C1, C2, C3` nên cản lăn ổn định).
 
-### 10.6. Kiểm chứng bằng video (Giai đoạn 8 — phương án TV360)
+### 10.6. Kiểm chứng bằng video (Giai đoạn 9 — phương án TV360)
 
 Dự kiến sử dụng **video bản phát chặng đua chính `Race` (và `Sprint` nếu còn VOD) trên TV360** kết hợp với dữ liệu `Race` (`session_key = 11326`) và `Sprint` (`session_key = 11321`) đã nạp sẵn trong PostgreSQL:
 - **Phạm vi đánh giá:** gán nhãn trên các cửa sổ cắt cảnh **camera onboard** nhìn rõ trạng thái cánh (ước tính thu được `~15 – 40` sự kiện, độ mịn 25/50 fps = `20–40 ms/khung hình`); đồng bộ thời gian độc lập với mô hình gia tốc qua mốc đèn xuất phát (*lights out*), bảng vòng đua và nhịp hạ số `n_gear` khi phanh gấp (`±0.1 – 0.3 s`).
 - **Kiểm soát thiên lệch chọn mẫu (*selection bias*):** do đạo diễn truyền hình hay cắt onboard lúc hai xe rượt đuổi, khi báo cáo V1b sẽ **phân tầng mẫu theo `gap`** (tính từ bảng `location`) và trạng thái `OVERTAKE DISABLED` (vòng đầu / sau Safety Car):
   - *Nhóm đường thoáng (`gap > 2.0 s` hoặc đang khóa Overtake):* đánh giá độ trễ và độ chính xác cơ sở.
   - *Nhóm bám đuổi (`gap ≤ 1.5 s`, có `tow` / `Overtake`):* đánh giá khả năng kháng nhiễu thực chiến.
-- Giai đoạn 7 (đối chiếu vùng FIA `A1–A4`) không cần video nên thực hiện trước Giai đoạn 8.
+- Giai đoạn 7 (đối chiếu vùng FIA `A1–A4`) không cần video nên thực hiện trước Giai đoạn 9.
