@@ -79,19 +79,19 @@ def calculate(data, config: StraightModeConfig = STRAIGHT_MODE):
             offset = zone[grip]
             if offset is None:
                 zones[name][grip] = None
-                continue
-            target = (best[1] + coordinate_number(offset) * scale) % total
-            i = bisect.bisect_right(cumulative, target) - 1
-            a, b, distance = segments[i]
-            t = (target - cumulative[i]) / distance
-            zones[name][grip] = {
-                "corner": corner,
-                "offsetM": offset,
-                "trackPosition": {
-                    "x": a[0] + t * (b[0] - a[0]),
-                    "y": a[1] + t * (b[1] - a[1]),
-                },
-            }
+            else:
+                target = (best[1] + coordinate_number(offset) * scale) % total
+                i = bisect.bisect_right(cumulative, target) - 1
+                a, b, distance = segments[i]
+                t = (target - cumulative[i]) / distance
+                zones[name][grip] = {
+                    "corner": corner,
+                    "offsetM": offset,
+                    "trackPosition": {
+                        "x": a[0] + t * (b[0] - a[0]),
+                        "y": a[1] + t * (b[1] - a[1]),
+                    },
+                }
     return {
         "source": config["source"],
         "circuitLengthM": length_m,
@@ -100,4 +100,3 @@ def calculate(data, config: StraightModeConfig = STRAIGHT_MODE):
         "coordinateUnitsPerMetre": scale,
         "zones": zones,
     }
-
