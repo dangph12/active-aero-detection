@@ -4,6 +4,8 @@ import {
   pipelineRuns,
   sessions,
   straightConfigurations,
+  powerUnitConfigurations,
+  powerUnitWindows,
   circuitPoints,
   circuitCorners,
   straightZones,
@@ -30,6 +32,7 @@ export const meetingsRelations = relations(meetings, ({ many }) => ({
   pipelineRuns: many(pipelineRuns),
   sessions: many(sessions),
   straightConfigurations: many(straightConfigurations),
+  powerUnitConfigurations: many(powerUnitConfigurations),
   circuitPoints: many(circuitPoints),
   circuitCorners: many(circuitCorners),
 }))
@@ -146,5 +149,23 @@ export const stintsRelations = relations(stints, ({ one }) => ({
   sessionDriver: one(sessionDrivers, {
     fields: [stints.sessionKey],
     references: [sessionDrivers.sessionKey],
+  }),
+}))
+
+export const powerUnitConfigurationsRelations = relations(
+  powerUnitConfigurations,
+  ({ one, many }) => ({
+    meeting: one(meetings, {
+      fields: [powerUnitConfigurations.meetingKey],
+      references: [meetings.meetingKey],
+    }),
+    powerUnitWindows: many(powerUnitWindows),
+  }),
+)
+
+export const powerUnitWindowsRelations = relations(powerUnitWindows, ({ one }) => ({
+  powerUnitConfiguration: one(powerUnitConfigurations, {
+    fields: [powerUnitWindows.meetingKey],
+    references: [powerUnitConfigurations.meetingKey],
   }),
 }))

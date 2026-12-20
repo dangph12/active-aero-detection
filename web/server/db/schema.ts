@@ -178,6 +178,60 @@ export const straightZones = pgTable(
   ],
 )
 
+export const powerUnitConfigurations = pgTable(
+  'power_unit_configurations',
+  {
+    meetingKey: integer('meeting_key').primaryKey().notNull(),
+    maxRechargeRaceMj: real('max_recharge_race_mj'),
+    maxRechargeOvertakeMj: real('max_recharge_overtake_mj'),
+    maxRechargeQualiMj: real('max_recharge_quali_mj'),
+    maxRechargePracticeMj: real('max_recharge_practice_mj'),
+    powerLimitedDistanceM: doublePrecision('power_limited_distance_m'),
+    maxPowerReductionKwS: real('max_power_reduction_kw_s'),
+    overtakeDetectionGapS: real('overtake_detection_gap_s'),
+    overtakeDetectionM: doublePrecision('overtake_detection_m'),
+    overtakeActivationM: doublePrecision('overtake_activation_m'),
+    source: text().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.meetingKey],
+      foreignColumns: [meetings.meetingKey],
+      name: 'power_unit_configurations_meeting_key_fkey',
+    }),
+    check('power_unit_configurations_source_check', sql`length(source) > 0`),
+  ],
+)
+
+export const powerUnitWindows = pgTable(
+  'power_unit_windows',
+  {
+    meetingKey: integer('meeting_key').notNull(),
+    ruleCode: text('rule_code').notNull(),
+    windowIndex: smallint('window_index').notNull(),
+    sectorLabel: text('sector_label'),
+    startM: doublePrecision('start_m').notNull(),
+    endM: doublePrecision('end_m').notNull(),
+    valueLimit: real('value_limit'),
+    qualifyingOnly: boolean('qualifying_only').default(false).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.meetingKey],
+      foreignColumns: [powerUnitConfigurations.meetingKey],
+      name: 'power_unit_windows_meeting_key_fkey',
+    }),
+    primaryKey({
+      columns: [table.meetingKey, table.ruleCode, table.windowIndex],
+      name: 'power_unit_windows_pkey',
+    }),
+    check('power_unit_windows_rule_code_check', sql`length(rule_code) > 0`),
+    check('power_unit_windows_window_index_check', sql`window_index >= 0`),
+    check('power_unit_windows_start_m_check', sql`start_m >= (0)::double precision`),
+    check('power_unit_windows_end_m_check', sql`end_m > start_m`),
+  ],
+)
+
 export const location = pgTable(
   'location',
   {

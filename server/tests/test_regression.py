@@ -226,8 +226,10 @@ class RegressionTests(unittest.TestCase):
         views = [name for name, kind in objects if kind != 'BASE TABLE']
         self.assertEqual(names, {
             'meetings', 'pipeline_runs', 'sessions', 'session_drivers',
-            'straight_configurations', 'straight_zones', 'circuit_points',
-            'circuit_corners', 'straight_coordinates', 'car_data', 'location', 'laps',
+            'straight_configurations', 'straight_zones',
+            'power_unit_configurations', 'power_unit_windows',
+            'circuit_points', 'circuit_corners', 'straight_coordinates',
+            'car_data', 'location', 'laps',
             'weather', 'race_control', 'intervals', 'stints',
         })
         self.assertEqual(views, [])
