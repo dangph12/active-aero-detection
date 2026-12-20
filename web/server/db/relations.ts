@@ -12,6 +12,10 @@ import {
   straightCoordinates,
   carData,
   laps,
+  weather,
+  raceControl,
+  intervals,
+  stints,
 } from './schema'
 
 export const pipelineRunsRelations = relations(pipelineRuns, ({ one, many }) => ({
@@ -40,6 +44,8 @@ export const sessionsRelations = relations(sessions, ({ one, many }) => ({
     references: [pipelineRuns.runId],
   }),
   sessionDrivers: many(sessionDrivers),
+  weather: many(weather),
+  raceControl: many(raceControl),
 }))
 
 export const straightConfigurationsRelations = relations(
@@ -90,6 +96,8 @@ export const sessionDriversRelations = relations(sessionDrivers, ({ one, many })
     references: [sessions.sessionKey],
   }),
   laps: many(laps),
+  intervals: many(intervals),
+  stints: many(stints),
 }))
 
 export const straightCoordinatesRelations = relations(straightCoordinates, ({ one }) => ({
@@ -109,6 +117,34 @@ export const carDataRelations = relations(carData, ({ one }) => ({
 export const lapsRelations = relations(laps, ({ one }) => ({
   sessionDriver: one(sessionDrivers, {
     fields: [laps.sessionKey],
+    references: [sessionDrivers.sessionKey],
+  }),
+}))
+
+export const weatherRelations = relations(weather, ({ one }) => ({
+  session: one(sessions, {
+    fields: [weather.sessionKey],
+    references: [sessions.sessionKey],
+  }),
+}))
+
+export const raceControlRelations = relations(raceControl, ({ one }) => ({
+  session: one(sessions, {
+    fields: [raceControl.sessionKey],
+    references: [sessions.sessionKey],
+  }),
+}))
+
+export const intervalsRelations = relations(intervals, ({ one }) => ({
+  sessionDriver: one(sessionDrivers, {
+    fields: [intervals.sessionKey],
+    references: [sessionDrivers.sessionKey],
+  }),
+}))
+
+export const stintsRelations = relations(stints, ({ one }) => ({
+  sessionDriver: one(sessionDrivers, {
+    fields: [stints.sessionKey],
     references: [sessionDrivers.sessionKey],
   }),
 }))

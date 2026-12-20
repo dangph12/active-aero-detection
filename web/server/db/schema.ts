@@ -312,3 +312,112 @@ export const laps = pgTable(
     check('laps_lap_number_check', sql`lap_number > 0`),
   ],
 )
+
+export const weather = pgTable(
+  'weather',
+  {
+    sessionKey: integer('session_key').notNull(),
+    timestamp: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+    airTemperature: real('air_temperature'),
+    trackTemperature: real('track_temperature'),
+    pressure: real(),
+    humidity: real(),
+    windSpeed: real('wind_speed'),
+    windDirection: smallint('wind_direction'),
+    rainfall: smallint(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.sessionKey],
+      foreignColumns: [sessions.sessionKey],
+      name: 'weather_session_key_fkey',
+    }),
+    primaryKey({
+      columns: [table.sessionKey, table.timestamp],
+      name: 'weather_pkey',
+    }),
+  ],
+)
+
+export const raceControl = pgTable(
+  'race_control',
+  {
+    sessionKey: integer('session_key').notNull(),
+    eventIndex: integer('event_index').notNull(),
+    timestamp: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+    category: text(),
+    flag: text(),
+    scope: text(),
+    sector: smallint(),
+    driverNumber: smallint('driver_number'),
+    lapNumber: smallint('lap_number'),
+    message: text(),
+    qualifyingPhase: smallint('qualifying_phase'),
+  },
+  (table) => [
+    index('race_control_session_time').using(
+      'btree',
+      table.sessionKey.asc().nullsLast().op('int4_ops'),
+      table.timestamp.asc().nullsLast(),
+    ),
+    foreignKey({
+      columns: [table.sessionKey],
+      foreignColumns: [sessions.sessionKey],
+      name: 'race_control_session_key_fkey',
+    }),
+    primaryKey({
+      columns: [table.sessionKey, table.eventIndex],
+      name: 'race_control_pkey',
+    }),
+    check('race_control_event_index_check', sql`event_index >= 0`),
+  ],
+)
+
+export const intervals = pgTable(
+  'intervals',
+  {
+    sessionKey: integer('session_key').notNull(),
+    driverNumber: smallint('driver_number').notNull(),
+    timestamp: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+    gapToLeaderS: real('gap_to_leader_s'),
+    gapToLeaderLaps: smallint('gap_to_leader_laps'),
+    intervalS: real('interval_s'),
+    intervalLaps: smallint('interval_laps'),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.sessionKey, table.driverNumber],
+      foreignColumns: [sessionDrivers.sessionKey, sessionDrivers.driverNumber],
+      name: 'intervals_session_key_driver_number_fkey',
+    }),
+    primaryKey({
+      columns: [table.sessionKey, table.driverNumber, table.timestamp],
+      name: 'intervals_pkey',
+    }),
+  ],
+)
+
+export const stints = pgTable(
+  'stints',
+  {
+    sessionKey: integer('session_key').notNull(),
+    driverNumber: smallint('driver_number').notNull(),
+    stintNumber: smallint('stint_number').notNull(),
+    lapStart: smallint('lap_start'),
+    lapEnd: smallint('lap_end'),
+    compound: text(),
+    tyreAgeAtStart: smallint('tyre_age_at_start'),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.sessionKey, table.driverNumber],
+      foreignColumns: [sessionDrivers.sessionKey, sessionDrivers.driverNumber],
+      name: 'stints_session_key_driver_number_fkey',
+    }),
+    primaryKey({
+      columns: [table.sessionKey, table.driverNumber, table.stintNumber],
+      name: 'stints_pkey',
+    }),
+    check('stints_stint_number_check', sql`stint_number > 0`),
+  ],
+)
