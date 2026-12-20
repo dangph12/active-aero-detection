@@ -10,7 +10,7 @@
 
 **Đầu ra:** Báo cáo kiểm kê và đánh giá chất lượng dữ liệu.
 
-## Giai đoạn 2 — Động lực học và mô hình khí động học
+## Giai đoạn 2 — Động lực học và mô hình khí động học (đã xong)
 **Mục tiêu:** Hiểu dấu hiệu đặc trưng của X-mode trên dữ liệu telemetry.
 - Nghiên cứu động lực học theo phương dọc của xe đua.
 - Tìm hiểu lực cản khí động học và đại lượng `CdA`.
@@ -21,7 +21,7 @@
 
 **Đầu ra:** Mô hình gia tốc vật lý và tín hiệu X-mode kỳ vọng.
 
-## Giai đoạn 3 — Phân tích phần dư và khả năng nhận diện
+## Giai đoạn 3 — Phân tích phần dư và khả năng nhận diện (đã xong)
 **Mục tiêu:** Xác định xem X-mode có tách biệt được khỏi các thay đổi gia tốc khác hay không.
 - Tính gia tốc dọc quan sát được từ dữ liệu thực tế.
 - Xây dựng đường cơ sở gia tốc dự đoán ở trạng thái Z-mode.
@@ -40,16 +40,16 @@
 - So sánh các bộ lọc nhân quả (causal filter).
 - Đánh giá bộ lọc Savitzky-Golay.
 - Định lượng độ trễ lọc và mức độ giảm nhiễu.
-- Nghiên cứu mặt nạ loại trừ lúc chuyển số và lúc phanh.
+- Nghiên cứu mặt nạ loại trừ lúc chuyển số, phanh, độ cong / gia tốc ngang (`a_lat`) và Safety Car / VSC.
 
 **Đầu ra:** Đặc tả tiền xử lý dữ liệu telemetry.
 
 ## Giai đoạn 5 — Thuật toán phát hiện và máy trạng thái
 **Mục tiêu:** Thiết kế bộ phát hiện tất định (deterministic detector).
-- Định nghĩa điều kiện và ngưỡng phát hiện.
-- Nghiên cứu phát hiện điểm chuyển (change-point detection).
+- Định nghĩa điều kiện và ngưỡng phát hiện kết hợp phần dư chuẩn hóa theo từng xe và tích lũy bước nhảy (CUSUM).
+- Nghiên cứu phát hiện điểm chuyển (change-point detection) kháng sai lệch nền `k_Z`.
 - Triển khai 3 trạng thái: `Z_CONFIRMED`, `X_CONFIRMED`, `UNKNOWN`.
-- Xây dựng quy tắc chuyển trạng thái và độ trễ chống rung (hysteresis).
+- Xây dựng quy tắc chuyển trạng thái, độ trễ chống rung (hysteresis) và cờ bảo vệ trước núp gió gần (`interval_s`) / cắt điện cuối đoạn thẳng (`v ≥ 290 km/h`).
 - Xử lý các mẫu bị che (masked samples) và khởi tạo lại ở ranh giới vòng đua.
 - Tách riêng chế độ phát hiện tự do (unconstrained) và có ràng buộc vùng FIA (zone-constrained).
 
@@ -57,9 +57,9 @@
 
 ## Giai đoạn 6 — Kiểm chứng trên dữ liệu mô phỏng (V0)
 **Mục tiêu:** Kiểm tra xem thuật toán có hoạt động đúng trong điều kiện kiểm soát được hay không.
-- Tạo các quỹ đạo mô phỏng cho Z-mode và X-mode.
-- Quét `ΔCd` qua các khoảng giá trị hợp lý.
-- Mô phỏng độ tăng công suất và độ trễ cơ cấu đóng mở cánh.
+- Tạo các quỹ đạo mô phỏng cho Z-mode và X-mode kèm nhiễu lượng tử hóa tốc độ số nguyên `km/h` ở tần số lấy mẫu không đều (`~3.7–4 Hz`).
+- Quét `Δk` (và `ΔCd`) qua các khoảng giá trị hợp lý.
+- Mô phỏng đường cong giảm công suất điện ERS (`C5.2.8`), superclipping và độ trễ cơ cấu đóng mở cánh (`≤ 400 ms`).
 - Mô phỏng gió, núp gió và độ dốc đường đua.
 - Thử nghiệm trường hợp tham số khí động học bị sai lệch.
 - Đưa vào các mẫu đối chứng âm (không bao giờ bật X-mode).
@@ -101,14 +101,14 @@
 
 ## Tổng quan các giai đoạn
 
-| Giai đoạn | Trọng tâm | Đầu ra |
-| --- | --- | --- |
-| 1 | Dữ liệu | Kiểm kê dữ liệu |
-| 2 | Vật lý | Mô hình gia tốc |
-| 3 | Khả năng nhận diện | Đánh giá tính khả thi |
-| 4 | Xử lý tín hiệu | Đặc tả tiền xử lý |
-| 5 | Thuật toán | Thiết kế bộ phát hiện |
-| 6 | Kiểm thử mô phỏng | V0 |
-| 7 | Đối chiếu vùng FIA | V1 |
-| 8 | Đối chiếu video thực tế | V1b |
-| 9 | Hiệu năng | Đánh giá tổng kết |
+| Giai đoạn | Trọng tâm | Đầu ra | Trạng thái |
+| --- | --- | --- | --- |
+| 1 | Dữ liệu | Kiểm kê dữ liệu | Đã xong |
+| 2 | Vật lý | Mô hình gia tốc | Đã xong |
+| 3 | Khả năng nhận diện | Đánh giá tính khả thi | Đã xong |
+| 4 | Xử lý tín hiệu | Đặc tả tiền xử lý | Chưa làm |
+| 5 | Thuật toán | Thiết kế bộ phát hiện | Chưa làm |
+| 6 | Kiểm thử mô phỏng | V0 | Chưa làm |
+| 7 | Đối chiếu vùng FIA | V1 | Chưa làm |
+| 8 | Đối chiếu video thực tế | V1b | Chưa làm |
+| 9 | Hiệu năng | Đánh giá tổng kết | Chưa làm |

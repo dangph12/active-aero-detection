@@ -236,3 +236,4 @@ __marimo__/
 !.env.example
 /storage
 /server/.vscode
+reports
