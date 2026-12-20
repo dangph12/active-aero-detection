@@ -34,6 +34,10 @@ def _process_session(client, meeting_key, session_meta, run_id):
     if not drivers:
         raise ValueError(f"No drivers for session {key}")
     laps = client.fetch("laps", session_key=key)
+    weather = client.fetch("weather", session_key=key)
+    race_control = client.fetch("race_control", session_key=key)
+    intervals = client.fetch("intervals", session_key=key)
+    stints = client.fetch("stints", session_key=key)
     tz = _parse_gmt_offset(session_meta["gmt_offset"])
     dates = {key: (transform.timestamp(session_meta["date_start"]).astimezone(tz).date(), tz)}
     streams = {"car_data": [], "location": []}
@@ -43,7 +47,11 @@ def _process_session(client, meeting_key, session_meta, run_id):
             streams[kind].extend(_fetch_driver_stream(client, key, number, kind, dates, run_id))
     metadata = dict(session_meta, meeting_key=meeting_key)
     with load.connection() as db:
-        load.session(db, key, drivers, streams, run_id=run_id, session_metadata=metadata, laps=laps)
+        load.session(
+            db, key, drivers, streams,
+            run_id=run_id, session_metadata=metadata, laps=laps,
+            weather=weather, race_control=race_control, intervals=intervals, stints=stints,
+        )
 
 
 def _record_failure(run_id, exc):

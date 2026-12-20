@@ -228,6 +228,7 @@ class RegressionTests(unittest.TestCase):
             'meetings', 'pipeline_runs', 'sessions', 'session_drivers',
             'straight_configurations', 'straight_zones', 'circuit_points',
             'circuit_corners', 'straight_coordinates', 'car_data', 'location', 'laps',
+            'weather', 'race_control', 'intervals', 'stints',
         })
         self.assertEqual(views, [])
 
@@ -336,6 +337,62 @@ class RegressionTests(unittest.TestCase):
         )
         self.assertEqual(db.execute('SELECT lap_number FROM laps').fetchall(), [(3,)])
 
+    def test_context_tables_storage_and_replacement(self):
+        db = FakePgConnection()
+        self.addCleanup(db.close)
+        load.initialize(db)
+        with db.transaction():
+            db.execute('INSERT INTO meetings(meeting_key) VALUES (1)')
+        weather = [
+            {'date': '2026-07-05T14:01:00+00:00', 'air_temperature': 22.8, 'track_temperature': 37.9, 'pressure': 1007.0, 'humidity': 55.9, 'wind_speed': 1.4, 'wind_direction': 212, 'rainfall': 0},
+            {'date': '2026-07-05T14:01:00+00:00', 'air_temperature': 22.8},
+        ]
+        race_control = [
+            {'date': '2026-07-05T14:00:05+00:00', 'category': 'Other', 'message': 'OVERTAKE DISABLED', 'lap_number': 1},
+            {'date': '2026-07-05T14:00:05+00:00', 'category': 'Flag', 'flag': 'YELLOW', 'scope': 'Sector', 'sector': 5, 'lap_number': 1, 'message': 'YELLOW IN SECTOR 5'},
+            {'date': '2026-07-05T14:00:05+00:00', 'category': 'Other', 'message': 'OVERTAKE DISABLED', 'lap_number': 1},
+        ]
+        intervals = [
+            {'driver_number': 1, 'date': '2026-07-05T14:05:00+00:00', 'gap_to_leader': 0.0, 'interval': 0.0},
+            {'driver_number': 1, 'date': '2026-07-05T14:05:04+00:00', 'gap_to_leader': '+2 LAPS', 'interval': '+1 LAP'},
+            {'driver_number': 1, 'date': '2026-07-05T14:05:08+00:00', 'gap_to_leader': None, 'interval': 1.25},
+            {'driver_number': 99, 'date': '2026-07-05T14:05:00+00:00', 'gap_to_leader': 5.0, 'interval': 5.0},
+        ]
+        stints = [
+            {'driver_number': 1, 'stint_number': 1, 'lap_start': 1, 'lap_end': 25, 'compound': 'MEDIUM', 'tyre_age_at_start': 0},
+            {'driver_number': 1, 'stint_number': 1, 'lap_start': 1, 'lap_end': 25, 'compound': 'MEDIUM', 'tyre_age_at_start': 0},
+            {'driver_number': 99, 'stint_number': 1, 'lap_start': 1, 'lap_end': 10, 'compound': 'SOFT', 'tyre_age_at_start': 0},
+        ]
+        load.session(
+            db, 1, [{'driver_number': 1}], {'car_data': [], 'location': []},
+            session_metadata={'session_key': 1, 'meeting_key': 1},
+            weather=weather, race_control=race_control, intervals=intervals, stints=stints,
+        )
+        self.assertEqual(db.execute('SELECT count(*) FROM weather').fetchone(), (1,))
+        self.assertEqual(
+            db.execute('SELECT event_index, message FROM race_control ORDER BY event_index').fetchall(),
+            [(0, 'OVERTAKE DISABLED'), (1, 'YELLOW IN SECTOR 5')],
+        )
+        self.assertEqual(
+            db.execute('SELECT gap_to_leader_s, gap_to_leader_laps, interval_s, interval_laps FROM intervals ORDER BY timestamp').fetchall(),
+            [(0.0, None, 0.0, None), (None, 2, None, 1), (None, None, 1.25, None)],
+        )
+        self.assertEqual(
+            db.execute('SELECT stint_number, compound, lap_start, lap_end FROM stints').fetchall(),
+            [(1, 'MEDIUM', 1, 25)],
+        )
+        load.session_context(
+            db, 1,
+            weather=[{'date': '2026-07-05T15:00:00+00:00', 'air_temperature': 21.0}],
+            race_control=[{'date': '2026-07-05T15:00:00+00:00', 'message': 'CHEQUERED FLAG'}],
+            intervals=[],
+            stints=[{'driver_number': 1, 'stint_number': 2, 'lap_start': 26, 'lap_end': 52, 'compound': 'HARD', 'tyre_age_at_start': 0}],
+        )
+        self.assertEqual(db.execute('SELECT air_temperature FROM weather').fetchall(), [(21.0,)])
+        self.assertEqual(db.execute('SELECT message FROM race_control').fetchall(), [('CHEQUERED FLAG',)])
+        self.assertEqual(db.execute('SELECT count(*) FROM intervals').fetchone(), (0,))
+        self.assertEqual(db.execute('SELECT stint_number, compound FROM stints').fetchall(), [(2, 'HARD')])
+
     def test_pipeline_connections_do_not_span_fetch_or_clean(self):
         from unittest.mock import MagicMock, patch
 
@@ -361,6 +418,10 @@ class RegressionTests(unittest.TestCase):
                 'sessions': [{'session_key': 2, 'session_name': 'Race', 'gmt_offset': '+00:00:00', 'date_start': '2026-07-05T12:00:00+00:00'}],
                 'drivers': [{'driver_number': 3}],
                 'laps': [{'session_key': 2, 'driver_number': 3, 'lap_number': 1}],
+                'weather': [{'session_key': 2, 'date': '2026-07-05T12:00:00+00:00', 'air_temperature': 22.0}],
+                'race_control': [{'session_key': 2, 'date': '2026-07-05T12:00:00+00:00', 'message': 'GREEN'}],
+                'intervals': [{'session_key': 2, 'driver_number': 3, 'date': '2026-07-05T12:00:00+00:00', 'gap_to_leader': 0.0, 'interval': 0.0}],
+                'stints': [{'session_key': 2, 'driver_number': 3, 'stint_number': 1, 'compound': 'MEDIUM'}],
                 'car_data': [{'session_key': 2, 'driver_number': 3}],
                 'location': [{'session_key': 2, 'driver_number': 3}],
             }[endpoint]
