@@ -33,7 +33,7 @@
 
 **Đầu ra:** Đánh giá khả năng nhận diện và đề xuất tín hiệu phát hiện ứng viên.
 
-## Giai đoạn 4 — Xử lý tín hiệu
+## Giai đoạn 4 — Xử lý tín hiệu (đã xong)
 **Mục tiêu:** Tiền xử lý telemetry để phát hiện tin cậy trong vòng 2 giây.
 - Xử lý mốc thời gian lấy mẫu không đều.
 - Khảo sát các phương pháp lấy đạo hàm số.
@@ -72,7 +72,8 @@
 - Chạy phát hiện tự do (không ràng buộc vùng) trước.
 - So sánh các khoảng phát hiện được với vùng kích hoạt của FIA.
 - Đo tỉ lệ nằm trong vùng cho phép và tỉ lệ báo ngoài vùng.
-- Đánh giá trên nhiều đường đua khác nhau theo cấu hình riêng của từng chặng.
+- Đánh giá trên nhiều đường đua khác nhau (thêm 2–3 chặng tương phản: đoạn thẳng dài như Monza/Baku/Spa, đoạn thẳng ngắn/nhiều cua như Hungary/Singapore/Zandvoort, và đường đua nhiều dốc) theo cấu hình riêng của từng chặng (`Doc 6` Circuit Map, `Doc 7` Power Unit Info).
+- Đối chiếu phiên bản luật FIA (Section B & Section C Issue) có hiệu lực ngay trước mỗi chặng đua mới (đường cong trần ERS `C5.2.8`, quy tắc Overtake/Low Grip); tham số hóa theo `meeting_key` nếu khác với Issue 19 (Silverstone).
 - Phân tích các lần phát hiện bất thường và các khoảng bị bỏ sót.
 
 **Đầu ra:** Báo cáo mức độ phù hợp với vùng FIA (V1).
@@ -115,7 +116,7 @@
 | 1 | Dữ liệu | Kiểm kê dữ liệu | Đã xong |
 | 2 | Vật lý | Mô hình gia tốc | Đã xong |
 | 3 | Khả năng nhận diện | Đánh giá tính khả thi | Đã xong |
-| 4 | Xử lý tín hiệu | Đặc tả tiền xử lý | Chưa làm |
+| 4 | Xử lý tín hiệu | Đặc tả tiền xử lý | Đã xong |
 | 5 | Thuật toán | Thiết kế bộ phát hiện | Chưa làm |
 | 6 | Kiểm thử mô phỏng | V0 | Chưa làm |
 | 7 | Đối chiếu vùng FIA | V1 | Chưa làm |
