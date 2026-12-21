@@ -1,10 +1,11 @@
-"""Antigravity lifecycle hook: enforce max 3 levels of control-flow nesting in Python files."""
+"""Antigravity lifecycle hook: enforce max 3 control-flow levels and max 2 nested multiline calls in Python files."""
 import ast
 import json
 from pathlib import Path
 import sys
 
 MAX_NESTING = 3
+MAX_CALL_NESTING = 2
 CONTROL_NODES = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.With, ast.AsyncWith, ast.Match)
 IGNORED_DIRS = {".venv", "venv", "site-packages", "__pycache__", "node_modules", ".git", ".agents", "tests"}
 
@@ -16,6 +17,17 @@ def _node_depth(node, depth=0):
             continue
         next_depth = depth + 1 if isinstance(child, CONTROL_NODES) else depth
         best = max(best, _node_depth(child, next_depth))
+    return best
+
+
+def _multiline_call_depth(node, depth=0):
+    best = depth
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        is_multiline_call = isinstance(child, ast.Call) and getattr(child, "end_lineno", child.lineno) > child.lineno
+        next_depth = depth + 1 if is_multiline_call else depth
+        best = max(best, _multiline_call_depth(child, next_depth))
     return best
 
 
@@ -31,6 +43,11 @@ def check_file(path):
         depth = _node_depth(node)
         if depth > MAX_NESTING:
             violations.append(f"{path.name}:{node.lineno} {node.name}() nesting={depth} (max {MAX_NESTING})")
+        call_depth = _multiline_call_depth(node)
+        if call_depth > MAX_CALL_NESTING:
+            violations.append(
+                f"{path.name}:{node.lineno} {node.name}() multiline_call_nesting={call_depth} (max {MAX_CALL_NESTING})"
+            )
     return violations
 
 
