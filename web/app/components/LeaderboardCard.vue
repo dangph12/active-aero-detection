@@ -78,7 +78,7 @@ function formatGap(item: (typeof standings.value)[number]): string {
 
 <template>
   <div
-    class="flex h-full max-h-[56vh] flex-col rounded-xl border border-slate-200 bg-white p-3 transition-colors dark:border-slate-800 dark:bg-slate-950/90"
+    class="flex h-full min-h-0 flex-col rounded-xl border border-slate-200 bg-white p-3 transition-colors dark:border-slate-800 dark:bg-slate-950/90"
   >
     <div class="mb-2 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
       <span class="font-semibold text-slate-900 dark:text-slate-100">

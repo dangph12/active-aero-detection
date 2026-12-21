@@ -59,7 +59,7 @@ const teamHex = computed(() => {
 
 <template>
   <div
-    class="flex h-full flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 transition-colors dark:border-slate-800 dark:bg-slate-950/90"
+    class="flex h-full min-h-0 flex-col justify-between overflow-y-auto rounded-xl border border-slate-200 bg-white p-3.5 transition-colors dark:border-slate-800 dark:bg-slate-950/90"
   >
     <!-- Driver header + state badge -->
     <div class="flex items-start justify-between gap-3">
@@ -95,9 +95,9 @@ const teamHex = computed(() => {
     </div>
 
     <!-- Hero Active Aero Wing visual + secondary live speed strip -->
-    <div class="my-3 flex flex-col gap-2.5 border-y border-slate-200 py-3 dark:border-slate-800/80">
-      <div class="flex flex-col items-center justify-center py-1">
-        <svg viewBox="0 0 260 108" class="h-32 w-full max-w-[340px]">
+    <div class="my-2 flex flex-col gap-2 border-y border-slate-200 py-2 dark:border-slate-800/80">
+      <div class="flex flex-col items-center justify-center">
+        <svg viewBox="0 0 260 108" class="h-28 w-full max-w-[320px]">
           <!-- Dynamic airflow streamlines -->
           <path
             d="M 10 24 Q 115 24 250 22"

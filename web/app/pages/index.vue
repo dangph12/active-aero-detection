@@ -322,6 +322,18 @@ const focusPosition = computed(() => {
   }
 })
 
+function catmullRom(p0: number, p1: number, p2: number, p3: number, u: number): number {
+  const u2 = u * u
+  const u3 = u2 * u
+  return (
+    0.5 *
+    (2 * p1 +
+      (-p0 + p2) * u +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 +
+      (-p0 + 3 * p1 - 3 * p2 + p3) * u3)
+  )
+}
+
 const trafficPositions = computed(() => {
   const data = replay.value
   if (!data) return []
@@ -345,15 +357,22 @@ const trafficPositions = computed(() => {
       if (pts[mid]![0] <= t) lo = mid
       else hi = mid
     }
-    const a = pts[lo]!
-    const b = pts[hi]!
-    const dt = b[0] - a[0]
-    const alpha = dt > 1e-6 ? Math.min(1, Math.max(0, (t - a[0]) / dt)) : 0
+    const p1 = pts[lo]!
+    const p2 = pts[hi]!
+    const dt = p2[0] - p1[0]
+    const alpha = dt > 1e-6 ? Math.min(1, Math.max(0, (t - p1[0]) / dt)) : 0
+    const useSpline = lo > 0 && hi + 1 < pts.length && dt <= 1.2
+    const x = useSpline
+      ? catmullRom(pts[lo - 1]![1], p1[1], p2[1], pts[hi + 1]![1], alpha)
+      : p1[1] + (p2[1] - p1[1]) * alpha
+    const y = useSpline
+      ? catmullRom(pts[lo - 1]![2], p1[2], p2[2], pts[hi + 1]![2], alpha)
+      : p1[2] + (p2[2] - p1[2]) * alpha
     const info = driverMap.get(num)
     out.push({
       driverNumber: num,
-      x: a[1] + (b[1] - a[1]) * alpha,
-      y: a[2] + (b[2] - a[2]) * alpha,
+      x,
+      y,
       colour: info?.teamColour ? `#${info.teamColour.replace(/^#/, '')}` : '#94a3b8',
       acronym: info?.nameAcronym ?? `#${num}`,
     })
@@ -364,11 +383,11 @@ const trafficPositions = computed(() => {
 
 <template>
   <div
-    class="flex min-h-screen flex-col bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100"
+    class="flex min-h-screen flex-col bg-slate-50 text-slate-900 transition-colors lg:h-screen lg:overflow-hidden dark:bg-slate-950 dark:text-slate-100"
   >
     <!-- Top control bar -->
     <header
-      class="border-b border-slate-200 bg-white/95 px-5 py-3.5 transition-colors dark:border-slate-800 dark:bg-slate-950/95"
+      class="shrink-0 border-b border-slate-200 bg-white/95 px-5 py-2.5 transition-colors dark:border-slate-800 dark:bg-slate-950/95"
     >
       <div class="mx-auto flex max-w-360 flex-wrap items-center justify-between gap-3.5">
         <div class="flex items-center gap-3">
@@ -453,7 +472,7 @@ const trafficPositions = computed(() => {
       </div>
 
       <!-- Scrubber bar -->
-      <div class="mx-auto mt-3 max-w-360">
+      <div class="mx-auto mt-2 max-w-360">
         <USlider
           v-if="replay"
           v-model="currentTime"
@@ -467,7 +486,7 @@ const trafficPositions = computed(() => {
     </header>
 
     <!-- Main 1-screen replay workspace -->
-    <main class="relative mx-auto flex w-full max-w-360 flex-1 flex-col gap-3 p-3">
+    <main class="relative mx-auto flex min-h-0 w-full max-w-360 flex-1 flex-col gap-2.5 p-2.5">
       <UAlert v-if="errorMessage" color="error" variant="subtle" :title="errorMessage" />
 
       <ReplayLoadingScreen v-if="loading && !replay" />
@@ -486,8 +505,8 @@ const trafficPositions = computed(() => {
             Đang tải dữ liệu vòng đua...
           </div>
         </div>
-        <div class="grid flex-1 grid-cols-1 gap-3 lg:grid-cols-12">
-          <div class="lg:col-span-8">
+        <div class="grid min-h-0 flex-1 grid-cols-1 gap-2.5 lg:grid-cols-12">
+          <div class="min-h-0 lg:col-span-8">
             <TrackMap
               :track-points="replay.track.points"
               :zones="replay.track.zones"
@@ -505,7 +524,7 @@ const trafficPositions = computed(() => {
             />
           </div>
 
-          <div class="flex flex-col gap-2 lg:col-span-4">
+          <div class="flex min-h-0 flex-col gap-2 lg:col-span-4">
             <div
               class="grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs font-medium dark:border-slate-800 dark:bg-slate-900"
             >

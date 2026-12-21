@@ -125,7 +125,7 @@ function handlePointer(event: MouseEvent) {
 
 <template>
   <div
-    class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 transition-colors dark:border-slate-800 dark:bg-slate-950/90"
+    class="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2 transition-colors dark:border-slate-800 dark:bg-slate-950/90"
   >
     <div
       class="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400"
@@ -193,7 +193,7 @@ function handlePointer(event: MouseEvent) {
         </div>
 
         <!-- Pure geometry SVG (curves + bands + grid) -->
-        <div class="relative h-[126px] w-full">
+        <div class="relative h-[104px] w-full">
           <svg :viewBox="`0 0 ${W} ${H}`" class="h-full w-full" preserveAspectRatio="none">
             <!-- State background bands -->
             <rect

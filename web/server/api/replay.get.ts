@@ -17,15 +17,21 @@ interface TimedPoint {
   y: number
 }
 
-function dedupeStaleGps(points: TimedPoint[], maxFreezeS = 4.0): TimedPoint[] {
+function dedupeStaleGps(points: TimedPoint[], maxFreezeS = 4.5): TimedPoint[] {
   if (points.length <= 2) return points
   const out: TimedPoint[] = []
   let i = 0
   while (i < points.length) {
     const start = points[i]!
     let j = i + 1
-    while (j < points.length && points[j]!.x === start.x && points[j]!.y === start.y) {
-      j += 1
+    while (j < points.length) {
+      const dt = points[j]!.t - start.t
+      const dist = Math.hypot(points[j]!.x - start.x, points[j]!.y - start.y)
+      if (dt <= maxFreezeS && (dist <= 60 || (dt > 0.3 && dist / dt < 80))) {
+        j += 1
+      } else {
+        break
+      }
     }
     const runLen = j - i
     const runDur = points[j - 1]!.t - start.t
@@ -37,7 +43,22 @@ function dedupeStaleGps(points: TimedPoint[], maxFreezeS = 4.0): TimedPoint[] {
     }
     i = j
   }
-  return out
+  // Drop lagging GPS points right before an impossible catch-up jump (> 414 km/h)
+  const smooth: TimedPoint[] = []
+  for (const pt of out) {
+    while (smooth.length >= 2) {
+      const prev = smooth[smooth.length - 1]!
+      const dt = pt.t - prev.t
+      const dist = Math.hypot(pt.x - prev.x, pt.y - prev.y)
+      if (dt > 0.05 && dist / dt > 1150) {
+        smooth.pop()
+      } else {
+        break
+      }
+    }
+    smooth.push(pt)
+  }
+  return smooth
 }
 
 function interpLocation(points: TimedPoint[], t: number): { x: number; y: number } | null {
@@ -365,13 +386,11 @@ export default defineEventHandler(async (event) => {
   const trafficMap = new Map<number, Array<[number, number, number]>>()
   for (const [drv, pts] of rawTraffic) {
     const clean = dedupeStaleGps(pts)
-    const sampled: Array<[number, number, number]> = []
-    for (const p of clean) {
-      const prev = sampled[sampled.length - 1]
-      if (!prev || p.t - prev[0] >= 0.45) {
-        sampled.push([Number(p.t.toFixed(2)), p.x, p.y])
-      }
-    }
+    const sampled: Array<[number, number, number]> = clean.map((p) => [
+      Number(p.t.toFixed(2)),
+      p.x,
+      p.y,
+    ])
     if (sampled.length > 0) trafficMap.set(drv, sampled)
   }
 

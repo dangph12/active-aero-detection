@@ -186,11 +186,11 @@ const focusTeamHex = computed(() => {
       </div>
     </div>
 
-    <div class="relative flex min-h-[380px] flex-1 items-center justify-center">
+    <div class="relative flex min-h-[240px] flex-1 items-center justify-center lg:min-h-0">
       <svg
         v-if="trackPoints.length > 0"
         :viewBox="viewBox"
-        class="h-[52vh] min-h-[380px] w-full select-none"
+        class="h-full w-full select-none"
         preserveAspectRatio="xMidYMid meet"
       >
         <!-- Outer asphalt border -->
@@ -261,7 +261,26 @@ const focusTeamHex = computed(() => {
           </g>
         </g>
 
-        <!-- Other cars on track -->
+        <!-- Focus car status ring UNDER traffic layer (Option 3: never hides nearby cars) -->
+        <g v-if="projectedFocus" class="pointer-events-none">
+          <circle
+            :cx="projectedFocus.px"
+            :cy="projectedFocus.py"
+            :r="23 * strokeScale"
+            :fill="focusStateColor"
+            fill-opacity="0.24"
+          />
+          <circle
+            :cx="projectedFocus.px"
+            :cy="projectedFocus.py"
+            :r="18 * strokeScale"
+            fill="none"
+            :stroke="focusStateColor"
+            :stroke-width="4.5 * strokeScale"
+          />
+        </g>
+
+        <!-- Other cars on track (rendered ABOVE the focus ring) -->
         <g
           v-for="car in projectedTraffic"
           :key="car.driverNumber"
@@ -319,22 +338,15 @@ const focusTeamHex = computed(() => {
           </text>
         </g>
 
-        <!-- Focus car -->
-        <g v-if="projectedFocus">
+        <!-- Focus car core dot + label on top -->
+        <g v-if="projectedFocus" class="pointer-events-none">
           <circle
             :cx="projectedFocus.px"
             :cy="projectedFocus.py"
-            :r="24 * strokeScale"
-            :fill="focusStateColor"
-            fill-opacity="0.26"
-          />
-          <circle
-            :cx="projectedFocus.px"
-            :cy="projectedFocus.py"
-            :r="14 * strokeScale"
+            :r="11.5 * strokeScale"
             :fill="focusTeamHex"
-            :stroke="focusStateColor"
-            :stroke-width="4.2 * strokeScale"
+            stroke="var(--aero-surface-svg)"
+            :stroke-width="2.5 * strokeScale"
           />
           <text
             :x="
@@ -342,12 +354,11 @@ const focusTeamHex = computed(() => {
                 ? projectedFocus.px - 22 * strokeScale
                 : projectedFocus.px + 22 * strokeScale
             "
-            :y="projectedFocus.py + 8 * strokeScale"
+            :y="projectedFocus.py + 7 * strokeScale"
             :text-anchor="focusLabelOnLeft ? 'end' : 'start'"
             fill="var(--aero-ink-svg)"
-            :font-size="24 * strokeScale"
+            :font-size="20 * strokeScale"
             font-weight="700"
-            class="pointer-events-none"
           >
             {{ focusDriver?.nameAcronym ?? `#${focusDriverNumber}` }}
           </text>
