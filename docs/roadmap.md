@@ -67,7 +67,7 @@
 
 **Đầu ra:** Báo cáo kiểm chứng mô phỏng (V0).
 
-## Giai đoạn 7 — Kiểm chứng trên telemetry thực tế (V1)
+## Giai đoạn 7 — Kiểm chứng trên telemetry thực tế (V1) (đã xong)
 **Mục tiêu:** Đánh giá hành vi bộ phát hiện so với ràng buộc không gian của FIA.
 - Chạy phát hiện tự do (không ràng buộc vùng) trước.
 - So sánh các khoảng phát hiện được với vùng kích hoạt của FIA.
@@ -121,7 +121,7 @@
 | 4 | Xử lý tín hiệu | Đặc tả tiền xử lý | Đã xong |
 | 5 | Thuật toán | Thiết kế bộ phát hiện | Đã xong |
 | 6 | Kiểm thử mô phỏng | V0 | Đã xong |
-| 7 | Đối chiếu vùng FIA | V1 | Chưa làm |
+| 7 | Đối chiếu vùng FIA | V1 | Đã xong |
 | 8 | Giao diện demo (Web Replay) | Demo trực quan & thu thập góp ý | Chưa làm |
 | 9 | Đối chiếu video thực tế | V1b | Chưa làm |
 | 10 | Hiệu năng | Đánh giá tổng kết | Chưa làm |
