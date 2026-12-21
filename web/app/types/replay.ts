@@ -73,6 +73,10 @@ export interface ReplayPayload {
   }
   samples: ReplaySample[]
   traffic: Record<string, Array<[number, number, number]>>
+  leaderboard: Record<
+    string,
+    Array<[number, number | null, number | null, number | null, number | null]>
+  >
 }
 
 const MASK_LABELS: Record<string, string> = {

@@ -17,6 +17,29 @@ interface TimedPoint {
   y: number
 }
 
+function dedupeStaleGps(points: TimedPoint[], maxFreezeS = 4.0): TimedPoint[] {
+  if (points.length <= 2) return points
+  const out: TimedPoint[] = []
+  let i = 0
+  while (i < points.length) {
+    const start = points[i]!
+    let j = i + 1
+    while (j < points.length && points[j]!.x === start.x && points[j]!.y === start.y) {
+      j += 1
+    }
+    const runLen = j - i
+    const runDur = points[j - 1]!.t - start.t
+    const resumed = j < points.length
+    if (runLen > 1 && resumed && runDur <= maxFreezeS) {
+      out.push(start)
+    } else {
+      for (let k = i; k < j; k++) out.push(points[k]!)
+    }
+    i = j
+  }
+  return out
+}
+
 function interpLocation(points: TimedPoint[], t: number): { x: number; y: number } | null {
   if (points.length === 0) return null
   if (t <= points[0]!.t) return { x: points[0]!.x, y: points[0]!.y }
@@ -239,19 +262,22 @@ export default defineEventHandler(async (event) => {
       .orderBy(asc(schema.location.timestamp)),
     db
       .select({
+        driverNumber: schema.intervals.driverNumber,
         timestamp: schema.intervals.timestamp,
+        gapToLeaderS: schema.intervals.gapToLeaderS,
+        gapToLeaderLaps: schema.intervals.gapToLeaderLaps,
         intervalS: schema.intervals.intervalS,
+        intervalLaps: schema.intervals.intervalLaps,
       })
       .from(schema.intervals)
       .where(
         and(
           eq(schema.intervals.sessionKey, sessionKey),
-          eq(schema.intervals.driverNumber, driverNumber),
-          gte(schema.intervals.timestamp, new Date(tStartMs - 10_000).toISOString()),
+          gte(schema.intervals.timestamp, new Date(tStartMs - 15_000).toISOString()),
           lte(schema.intervals.timestamp, padEndIso),
         ),
       )
-      .orderBy(asc(schema.intervals.timestamp)),
+      .orderBy(asc(schema.intervals.driverNumber), asc(schema.intervals.timestamp)),
     db
       .select({
         driverNumber: schema.location.driverNumber,
@@ -276,13 +302,32 @@ export default defineEventHandler(async (event) => {
     carByTs.set(c.timestamp, c)
   }
 
-  const focusLocPts: TimedPoint[] = focusLocRows
-    .filter((p) => p.x != null && p.y != null)
-    .map((p) => ({ t: (Date.parse(p.timestamp) - tStartMs) / 1000, x: p.x!, y: p.y! }))
+  const focusLocPts = dedupeStaleGps(
+    focusLocRows
+      .filter((p) => p.x != null && p.y != null)
+      .map((p) => ({ t: (Date.parse(p.timestamp) - tStartMs) / 1000, x: p.x!, y: p.y! })),
+  )
 
   const timedIntervals = intervalRows
-    .filter((i) => i.intervalS != null)
+    .filter((i) => i.driverNumber === driverNumber && i.intervalS != null)
     .map((i) => ({ t: (Date.parse(i.timestamp) - tStartMs) / 1000, intervalS: i.intervalS! }))
+
+  const leaderboardMap = new Map<
+    number,
+    Array<[number, number | null, number | null, number | null, number | null]>
+  >()
+  for (const row of intervalRows) {
+    const tRel = Number(((Date.parse(row.timestamp) - tStartMs) / 1000).toFixed(2))
+    const list = leaderboardMap.get(row.driverNumber) ?? []
+    list.push([
+      tRel,
+      row.gapToLeaderS != null ? Number(row.gapToLeaderS.toFixed(2)) : null,
+      row.gapToLeaderLaps ?? null,
+      row.intervalS != null ? Number(row.intervalS.toFixed(2)) : null,
+      row.intervalLaps ?? null,
+    ])
+    leaderboardMap.set(row.driverNumber, list)
+  }
 
   const samples = detRows.map((d) => {
     const tRel = (Date.parse(d.timestamp) - tStartMs) / 1000
@@ -309,16 +354,25 @@ export default defineEventHandler(async (event) => {
     }
   })
 
-  const trafficMap = new Map<number, Array<[number, number, number]>>()
+  const rawTraffic = new Map<number, TimedPoint[]>()
   for (const row of trafficLocRows) {
     if (row.x == null || row.y == null) continue
     const tRel = (Date.parse(row.timestamp) - tStartMs) / 1000
-    const list = trafficMap.get(row.driverNumber) ?? []
-    const prev = list[list.length - 1]
-    if (!prev || tRel - prev[0] >= 0.45) {
-      list.push([Number(tRel.toFixed(2)), Math.round(row.x), Math.round(row.y)])
-      trafficMap.set(row.driverNumber, list)
+    const list = rawTraffic.get(row.driverNumber) ?? []
+    list.push({ t: tRel, x: Math.round(row.x), y: Math.round(row.y) })
+    rawTraffic.set(row.driverNumber, list)
+  }
+  const trafficMap = new Map<number, Array<[number, number, number]>>()
+  for (const [drv, pts] of rawTraffic) {
+    const clean = dedupeStaleGps(pts)
+    const sampled: Array<[number, number, number]> = []
+    for (const p of clean) {
+      const prev = sampled[sampled.length - 1]
+      if (!prev || p.t - prev[0] >= 0.45) {
+        sampled.push([Number(p.t.toFixed(2)), p.x, p.y])
+      }
     }
+    if (sampled.length > 0) trafficMap.set(drv, sampled)
   }
 
   const focusDriver = drivers.find((d) => d.driverNumber === driverNumber) ?? null
@@ -348,5 +402,6 @@ export default defineEventHandler(async (event) => {
     },
     samples,
     traffic: Object.fromEntries(trafficMap),
+    leaderboard: Object.fromEntries(leaderboardMap),
   }
 })
