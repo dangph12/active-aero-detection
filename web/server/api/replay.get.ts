@@ -17,6 +17,23 @@ interface TimedPoint {
   y: number
 }
 
+function segmentSpeed(a: TimedPoint, b: TimedPoint): number {
+  const dt = b.t - a.t
+  return dt > 0.05 ? Math.hypot(b.x - a.x, b.y - a.y) / dt : 0
+}
+
+function trimBeforeTeleport(smooth: TimedPoint[], pt: TimedPoint): void {
+  const prev = smooth[smooth.length - 1]
+  if (!prev || segmentSpeed(prev, pt) <= 1600) return
+  while (
+    smooth.length >= 2 &&
+    pt.t - smooth[smooth.length - 1]!.t <= 4.5 &&
+    segmentSpeed(smooth[smooth.length - 1]!, pt) > 1050
+  ) {
+    smooth.pop()
+  }
+}
+
 function dedupeStaleGps(points: TimedPoint[], maxFreezeS = 4.5): TimedPoint[] {
   if (points.length <= 2) return points
   const out: TimedPoint[] = []
@@ -43,22 +60,40 @@ function dedupeStaleGps(points: TimedPoint[], maxFreezeS = 4.5): TimedPoint[] {
     }
     i = j
   }
-  // Drop lagging GPS points right before an impossible catch-up jump (> 414 km/h)
   const smooth: TimedPoint[] = []
   for (const pt of out) {
-    while (smooth.length >= 2) {
-      const prev = smooth[smooth.length - 1]!
-      const dt = pt.t - prev.t
-      const dist = Math.hypot(pt.x - prev.x, pt.y - prev.y)
-      if (dt > 0.05 && dist / dt > 1150) {
-        smooth.pop()
-      } else {
-        break
-      }
-    }
+    trimBeforeTeleport(smooth, pt)
     smooth.push(pt)
   }
   return smooth
+}
+
+function smoothTrajectory(points: TimedPoint[], sigmaS = 0.32): TimedPoint[] {
+  if (points.length <= 2) return points
+  const radiusS = sigmaS * 2.2
+  const invTwoVar = 1 / (2 * sigmaS * sigmaS)
+  return points.map((pt, i) => {
+    let sumW = 1
+    let sumX = pt.x
+    let sumY = pt.y
+    for (let j = i - 1; j >= 0; j--) {
+      const dt = pt.t - points[j]!.t
+      if (dt > radiusS || points[j + 1]!.t - points[j]!.t > 1.5) break
+      const w = Math.exp(-dt * dt * invTwoVar)
+      sumW += w
+      sumX += w * points[j]!.x
+      sumY += w * points[j]!.y
+    }
+    for (let j = i + 1; j < points.length; j++) {
+      const dt = points[j]!.t - pt.t
+      if (dt > radiusS || points[j]!.t - points[j - 1]!.t > 1.5) break
+      const w = Math.exp(-dt * dt * invTwoVar)
+      sumW += w
+      sumX += w * points[j]!.x
+      sumY += w * points[j]!.y
+    }
+    return { t: pt.t, x: Math.round(sumX / sumW), y: Math.round(sumY / sumW) }
+  })
 }
 
 function interpLocation(points: TimedPoint[], t: number): { x: number; y: number } | null {
@@ -323,10 +358,12 @@ export default defineEventHandler(async (event) => {
     carByTs.set(c.timestamp, c)
   }
 
-  const focusLocPts = dedupeStaleGps(
-    focusLocRows
-      .filter((p) => p.x != null && p.y != null)
-      .map((p) => ({ t: (Date.parse(p.timestamp) - tStartMs) / 1000, x: p.x!, y: p.y! })),
+  const focusLocPts = smoothTrajectory(
+    dedupeStaleGps(
+      focusLocRows
+        .filter((p) => p.x != null && p.y != null)
+        .map((p) => ({ t: (Date.parse(p.timestamp) - tStartMs) / 1000, x: p.x!, y: p.y! })),
+    ),
   )
 
   const timedIntervals = intervalRows
@@ -385,7 +422,7 @@ export default defineEventHandler(async (event) => {
   }
   const trafficMap = new Map<number, Array<[number, number, number]>>()
   for (const [drv, pts] of rawTraffic) {
-    const clean = dedupeStaleGps(pts)
+    const clean = smoothTrajectory(dedupeStaleGps(pts))
     const sampled: Array<[number, number, number]> = clean.map((p) => [
       Number(p.t.toFixed(2)),
       p.x,

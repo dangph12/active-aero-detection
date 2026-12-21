@@ -322,18 +322,6 @@ const focusPosition = computed(() => {
   }
 })
 
-function catmullRom(p0: number, p1: number, p2: number, p3: number, u: number): number {
-  const u2 = u * u
-  const u3 = u2 * u
-  return (
-    0.5 *
-    (2 * p1 +
-      (-p0 + p2) * u +
-      (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 +
-      (-p0 + 3 * p1 - 3 * p2 + p3) * u3)
-  )
-}
-
 const trafficPositions = computed(() => {
   const data = replay.value
   if (!data) return []
@@ -361,19 +349,12 @@ const trafficPositions = computed(() => {
     const p2 = pts[hi]!
     const dt = p2[0] - p1[0]
     const alpha = dt > 1e-6 ? Math.min(1, Math.max(0, (t - p1[0]) / dt)) : 0
-    const useSpline = lo > 0 && hi + 1 < pts.length && dt <= 1.2
-    const x = useSpline
-      ? catmullRom(pts[lo - 1]![1], p1[1], p2[1], pts[hi + 1]![1], alpha)
-      : p1[1] + (p2[1] - p1[1]) * alpha
-    const y = useSpline
-      ? catmullRom(pts[lo - 1]![2], p1[2], p2[2], pts[hi + 1]![2], alpha)
-      : p1[2] + (p2[2] - p1[2]) * alpha
     const info = driverMap.get(num)
     out.push({
       driverNumber: num,
-      x,
-      y,
-      colour: info?.teamColour ? `#${info.teamColour.replace(/^#/, '')}` : '#94a3b8',
+      x: p1[1] + (p2[1] - p1[1]) * alpha,
+      y: p1[2] + (p2[2] - p1[2]) * alpha,
+      colour: info?.teamColour ? `#${info.teamColour.replace(/^#/, '')}` : 'var(--aero-wing-main)',
       acronym: info?.nameAcronym ?? `#${num}`,
     })
   }
@@ -396,11 +377,7 @@ const trafficPositions = computed(() => {
             :icon="isPlaying ? 'i-lucide-pause' : 'i-lucide-play'"
             size="lg"
             class="min-w-34 justify-center font-semibold"
-            :class="
-              !isPlaying
-                ? '!bg-emerald-700 !text-white hover:!bg-emerald-800 dark:!bg-emerald-400 dark:!text-slate-950 dark:hover:!bg-emerald-300'
-                : ''
-            "
+            :class="!isPlaying ? 'aero-btn-play' : ''"
             :disabled="!replay || loading"
             @click="togglePlay"
           >
@@ -499,9 +476,7 @@ const trafficPositions = computed(() => {
           <div
             class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-slate-700 shadow-md backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200"
           >
-            <span
-              class="h-3.5 w-3.5 rounded-full border-2 border-emerald-500/30 border-t-emerald-400 animate-spin"
-            />
+            <span class="aero-spinner h-3.5 w-3.5 rounded-full border-2 animate-spin" />
             Đang tải dữ liệu vòng đua...
           </div>
         </div>
