@@ -94,71 +94,88 @@ const teamHex = computed(() => {
       </span>
     </div>
 
-    <!-- Wing diagram + live speed (flat hairline divider, no nested card) -->
-    <div
-      class="my-3 grid grid-cols-12 items-center gap-3 border-y border-slate-200 py-3 dark:border-slate-800/80"
-    >
-      <div class="col-span-6 flex flex-col items-center">
-        <svg viewBox="0 0 180 78" class="h-16 w-full max-w-[180px]">
-          <!-- Airflow lines -->
+    <!-- Hero Active Aero Wing visual + secondary live speed strip -->
+    <div class="my-3 flex flex-col gap-2.5 border-y border-slate-200 py-3 dark:border-slate-800/80">
+      <div class="flex flex-col items-center justify-center py-1">
+        <svg viewBox="0 0 260 108" class="h-32 w-full max-w-[340px]">
+          <!-- Dynamic airflow streamlines -->
           <path
-            d="M 10 22 H 168"
+            d="M 10 24 Q 115 24 250 22"
             :stroke="stateInfo.colorVar"
-            stroke-opacity="0.4"
-            stroke-width="2"
-            stroke-dasharray="6 5"
-          />
-          <path
-            d="M 10 46 H 168"
-            :stroke="stateInfo.colorVar"
-            stroke-opacity="0.28"
-            stroke-width="2"
-            stroke-dasharray="6 5"
-          />
-          <!-- Main wing plane -->
-          <path
-            d="M 42 52 Q 82 56 126 48"
+            stroke-opacity="0.5"
+            stroke-width="2.5"
+            stroke-dasharray="9 6"
             fill="none"
-            stroke="var(--aero-wing-main)"
-            stroke-width="6"
-            stroke-linecap="round"
           />
-          <!-- Active upper flap -->
+          <path
+            d="M 10 52 Q 115 52 250 50"
+            :stroke="stateInfo.colorVar"
+            stroke-opacity="0.35"
+            stroke-width="2.2"
+            stroke-dasharray="9 6"
+            fill="none"
+          />
+          <path
+            d="M 10 82 Q 115 84 250 78"
+            :stroke="stateInfo.colorVar"
+            stroke-opacity="0.22"
+            stroke-width="2"
+            stroke-dasharray="7 6"
+            fill="none"
+          />
+          <!-- Rear wing endplate / mounting pillar silhouette -->
+          <path
+            d="M 188 30 L 200 30 L 194 94 L 182 94 Z"
+            fill="var(--aero-wing-main)"
+            fill-opacity="0.35"
+          />
+          <!-- Main wing lower airfoil (solid bold cross-section) -->
+          <path
+            d="M 52 72 Q 118 82 192 66 Q 196 72 190 78 Q 116 94 50 80 Q 46 76 52 72 Z"
+            fill="var(--aero-wing-main)"
+          />
+          <!-- Active upper flap (bold solid airfoil that pivots open/closed) -->
           <g
-            :transform="`rotate(${flapAngle} 126 30)`"
+            :transform="`rotate(${flapAngle} 188 44)`"
             class="transition-transform duration-150 ease-out"
           >
             <path
-              d="M 60 30 Q 94 32 126 30"
-              fill="none"
+              d="M 80 38 Q 134 42 190 36 Q 196 42 188 49 Q 132 54 78 47 Q 73 42 80 38 Z"
+              :fill="stateInfo.colorVar"
+            />
+            <circle
+              cx="188"
+              cy="43"
+              r="4.5"
+              fill="var(--aero-surface-svg)"
               :stroke="stateInfo.colorVar"
-              stroke-width="7"
-              stroke-linecap="round"
+              stroke-width="2.5"
             />
           </g>
         </svg>
         <span
-          class="mt-1 text-center text-xs font-semibold"
+          class="mt-0.5 text-center text-sm font-bold tracking-tight"
           :style="{ color: stateInfo.textColorVar }"
         >
           {{ stateInfo.title }}
         </span>
       </div>
 
-      <div class="col-span-6 flex flex-col items-end justify-center">
+      <!-- Quiet secondary telemetry strip (speed / gear / distance) -->
+      <div class="flex items-baseline justify-between px-1">
         <div class="flex items-baseline gap-1.5">
           <span
-            class="font-mono text-4xl font-bold tracking-tight text-slate-900 tabular-nums dark:text-slate-50"
+            class="font-mono text-2xl font-bold tracking-tight text-slate-900 tabular-nums dark:text-slate-100"
           >
             {{ displaySpeed }}
           </span>
-          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">km/h</span>
+          <span class="text-xs font-medium text-slate-600 dark:text-slate-400">km/h</span>
         </div>
         <div
-          class="mt-1.5 flex items-center gap-2 text-xs text-slate-500 tabular-nums dark:text-slate-400"
+          class="flex items-center gap-2 text-xs text-slate-600 tabular-nums dark:text-slate-400"
         >
           <span
-            class="rounded bg-slate-200 px-1.5 py-0.5 font-mono text-slate-800 dark:bg-slate-800 dark:text-slate-200"
+            class="rounded bg-slate-200 px-1.5 py-0.5 font-mono font-semibold text-slate-800 dark:bg-slate-800 dark:text-slate-200"
           >
             G{{ sample?.nGear ?? '-' }}
           </span>

@@ -17,6 +17,7 @@ const selectedSessionKey = ref<number | undefined>(undefined)
 const selectedDriverNumber = ref<number | undefined>(undefined)
 const selectedLapNumber = ref<number>(15)
 const showTechnical = ref(false)
+const rightTab = ref<'wing' | 'leaderboard'>('wing')
 
 const replay = ref<ReplayPayload | null>(null)
 const loading = ref(true)
@@ -504,14 +505,54 @@ const trafficPositions = computed(() => {
             />
           </div>
 
-          <div class="lg:col-span-4">
-            <WingStatusCard
-              :sample="currentSample"
-              :speed-interp="speedInterp"
-              :driver="replay.focusDriver"
-              :show-technical="showTechnical"
-              :summary="displaySummary"
-            />
+          <div class="flex flex-col gap-2 lg:col-span-4">
+            <div
+              class="grid grid-cols-2 rounded-lg border border-slate-200 bg-slate-100 p-1 text-xs font-medium dark:border-slate-800 dark:bg-slate-900"
+            >
+              <button
+                type="button"
+                class="rounded-md px-2.5 py-1.5 transition"
+                :class="
+                  rightTab === 'wing'
+                    ? 'bg-white font-semibold text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+                    : 'text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
+                "
+                @click="rightTab = 'wing'"
+              >
+                Trạng thái cánh
+              </button>
+              <button
+                type="button"
+                class="rounded-md px-2.5 py-1.5 transition"
+                :class="
+                  rightTab === 'leaderboard'
+                    ? 'bg-white font-semibold text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
+                    : 'text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
+                "
+                @click="rightTab = 'leaderboard'"
+              >
+                Bảng xếp hạng
+              </button>
+            </div>
+
+            <div class="min-h-0 flex-1">
+              <WingStatusCard
+                v-if="rightTab === 'wing'"
+                :sample="currentSample"
+                :speed-interp="speedInterp"
+                :driver="replay.focusDriver"
+                :show-technical="showTechnical"
+                :summary="displaySummary"
+              />
+              <LeaderboardCard
+                v-else
+                :drivers="replay.drivers"
+                :leaderboard="replay.leaderboard"
+                :current-time="currentTime"
+                :focus-driver-number="selectedDriverNumber ?? 0"
+                @select-driver="handleSelectDriver"
+              />
+            </div>
           </div>
         </div>
 
