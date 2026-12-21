@@ -179,6 +179,30 @@ def build_curvature_profile(
     )
 
 
+def refine_zone_starts(
+    zone_starts_m: dict[str, float],
+    curvature_bins: tuple[float, ...],
+    total_length_m: float,
+    *,
+    exit_kappa_rad_m: float = 0.0025,
+    max_shift_m: float = 300.0,
+) -> dict[str, float]:
+    """Advance any zone start that falls inside a sweeping corner apex to the corner exit."""
+    if not curvature_bins:
+        return dict(zone_starts_m)
+    n_bins = len(curvature_bins)
+    bin_m = total_length_m / n_bins
+    refined: dict[str, float] = {}
+    for code, start_m in zone_starts_m.items():
+        s = start_m % total_length_m
+        shifted = 0.0
+        while shifted < max_shift_m and curvature_bins[int(s / bin_m) % n_bins] > exit_kappa_rad_m:
+            s = (s + bin_m) % total_length_m
+            shifted += bin_m
+        refined[code] = s
+    return refined
+
+
 def derive_zone_ends(
     zone_starts_m: dict[str, float],
     curvature_bins: tuple[float, ...],

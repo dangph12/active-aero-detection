@@ -30,6 +30,7 @@ from server.detector.telemetry.track import (
     build_curvature_profile,
     build_grade_profile,
     derive_zone_ends,
+    refine_zone_starts,
 )
 
 
@@ -137,9 +138,10 @@ def load_track_model(db: Any, meeting_key: int, grade_session_key: int | None = 
         total_length_m=total_len, coordinate_scale=scale,
         zone_starts_m={}, zone_ends_m={}, grade_bins=(), grade_bin_size_m=25.0,
     )
-    zone_starts = {str(code): base.project(float(zx), float(zy))[0] for code, zx, zy, _ in coords}
+    raw_starts = {str(code): base.project(float(zx), float(zy))[0] for code, zx, zy, _ in coords}
     curvature_bins = build_curvature_profile(xs, ys, tuple(cum), total_length_m=total_len, bin_size_m=25.0)
-    zone_ends = derive_zone_ends(zone_starts, curvature_bins, total_len)
+    zone_starts = refine_zone_starts(raw_starts, curvature_bins, total_len)
+    zone_ends = derive_zone_ends(zone_starts, curvature_bins, total_len, braking_margin_m=60.0)
     grade_bins = _sample_grade_bins(db, grade_session_key, base) if grade_session_key is not None else ()
 
     return TrackModel(
