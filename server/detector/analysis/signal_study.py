@@ -1,4 +1,4 @@
-"""Phase 4 signal processing benchmark CLI and real-session filter evaluation.
+"""Signal processing benchmark CLI and real-session filter evaluation.
 
 Run via:
     python -m server.detector.analysis.signal_study --meeting-key 1289 [--sessions 11321 11326] [--json-out path.json]
@@ -186,7 +186,7 @@ def _analyze_db_sessions(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Phase 4 signal processing benchmark")
+    parser = argparse.ArgumentParser(description="Signal processing filter and mask benchmark")
     parser.add_argument("--meeting-key", type=int, default=1289)
     parser.add_argument("--sessions", type=int, nargs="+", default=None)
     parser.add_argument("--driver-limit", type=int, default=None)

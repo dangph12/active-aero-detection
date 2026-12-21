@@ -1,4 +1,4 @@
-"""Canonical telemetry exclusion masks for Phase 4 signal preprocessing."""
+"""Canonical telemetry exclusion masks for signal preprocessing."""
 
 from __future__ import annotations
 

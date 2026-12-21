@@ -1,4 +1,4 @@
-"""Phase 2/3 longitudinal vehicle dynamics and FIA 2026 Power Unit physics model.
+"""Longitudinal vehicle dynamics and FIA 2026 Power Unit physics model.
 
 All internal calculations use SI units (m, s, m/s, m/s^2, kg, W, Pa, K) unless
 explicitly suffixed (e.g. ``speed_kmh``, ``pressure_hpa``, ``kw``).

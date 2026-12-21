@@ -28,7 +28,7 @@ class FilterSpec:
 
 
 def build_filter_suite() -> list[FilterSpec]:
-    """Return the canonical Phase 4 candidate derivative/smoothing filters."""
+    """Return the canonical candidate derivative/smoothing filters."""
     return [
         FilterSpec("raw_diff", "finite_diff", True, lambda t, v: compute_raw_diff(t, v)),
         FilterSpec("ewma_tau0.4", "ewma", True, lambda t, v: compute_ewma_accel(t, v, tau_s=0.4)),
