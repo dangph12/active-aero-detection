@@ -12,6 +12,10 @@ sys.path.insert(0, str(ROOT))
 
 from server.db import load
 from server.detector.analysis import roc_auc, summarize, tpr_at_fpr
+from server.detector.analysis.signal_study import (
+    benchmark_synthetic_filters,
+    build_filter_suite,
+)
 from server.detector.physics import (
     DEFAULT_A_ROLL,
     DEFAULT_K_Z,
@@ -24,12 +28,26 @@ from server.detector.physics import (
     fit_z_baseline,
 )
 from server.detector.telemetry import (
+    AccelSignal,
+    CarSignal,
+    MaskConfig,
+    MaskReason,
+    RaceContext,
+    TelemetrySample,
     TrackModel,
+    TrackState,
     build_grade_profile,
     compute_changepoint_scores,
+    compute_ewma_accel,
+    compute_raw_diff,
+    compute_savgol_irregular,
+    compute_savgol_uniform,
+    compute_shift_flags,
     compute_timestamp_slopes,
     derive_zone_ends,
+    evaluate_sample_masks,
     load_pu_config,
+    primary_mask_reason,
 )
 from server.tests.test_regression import FakePgConnection
 
@@ -172,6 +190,61 @@ class DetectorTelemetryAndMetricsTests(unittest.TestCase):
         stats = summarize(neg)
         self.assertEqual(stats["n"], 5)
         self.assertEqual(stats["median"], 0.2)
+
+    def test_causal_filters_recover_quadratic_and_linear_accel(self):
+        times = [0.0, 0.24, 0.48, 0.76, 1.00, 1.24, 1.52, 1.76, 2.00, 2.24, 2.48]
+        # Linear velocity: v(t) = 60 + 2.0 * t -> exact dv/dt = 2.0
+        lin_v = [60.0 + 2.0 * t for t in times]
+        raw = compute_raw_diff(times, lin_v)
+        ewma = compute_ewma_accel(times, lin_v, tau_s=0.6)
+        sg_u = compute_savgol_uniform(times, lin_v, dt_s=0.25, window_pts=5, poly_order=1, causal=True)
+        self.assertIsNone(raw[0])
+        self.assertAlmostEqual(raw[-1] or 0.0, 2.0, places=6)
+        self.assertAlmostEqual(ewma[-1] or 0.0, 2.0, places=6)
+        self.assertAlmostEqual(sg_u[-1] or 0.0, 2.0, places=5)
+
+        # Quadratic velocity: v(t) = 60 + 1.5*t + 0.5*t^2 -> exact dv/dt = 1.5 + t
+        quad_v = [60.0 + 1.5 * t + 0.5 * t * t for t in times]
+        sg_irreg = compute_savgol_irregular(times, quad_v, window_s=1.2, poly_order=2, causal=True)
+        self.assertIsNotNone(sg_irreg[-1])
+        self.assertAlmostEqual(sg_irreg[-1] or 0.0, 1.5 + times[-1], places=5)
+
+    def test_masks_priority_and_shift_flags(self):
+        times = [0.0, 0.25, 0.50, 0.75, 1.00, 1.25, 1.50, 1.75]
+        gears = [5, 5, 5, 6, 6, 6, 6, 6]
+        flags = compute_shift_flags(times, gears, guard_s=0.3)
+        self.assertEqual(flags, [False, False, True, True, True, False, False, False])
+
+        sample = TelemetrySample(
+            session_key=11326,
+            driver_number=4,
+            car=CarSignal(t=10.0, v_ms=75.0, v_kmh=270.0, throttle=100.0, brake=0.0, n_gear=7, rpm=11500.0, is_shift=False),
+            accel=AccelSignal(raw=1.2, obs=1.1, causal=1.0),
+            track=TrackState(s_lap=1500.0, grade=0.0, a_lat_g=0.4, zone="A2", pre_zone=None, in_pu_cut=False),
+            ctx=RaceContext(is_sc_vsc=False, overtake_enabled=False, interval_s=3.0, gap_to_leader_s=3.0, rho=1.18, wind_speed=1.0, lap_number=10, compound="MEDIUM"),
+        )
+        self.assertEqual(evaluate_sample_masks(sample, MaskConfig()), ())
+        self.assertIsNone(primary_mask_reason(()))
+
+        masked = TelemetrySample(
+            session_key=11326,
+            driver_number=4,
+            car=CarSignal(t=10.0, v_ms=60.0, v_kmh=216.0, throttle=80.0, brake=100.0, n_gear=5, rpm=10000.0, is_shift=True),
+            accel=AccelSignal(raw=-10.0, obs=-10.0, causal=-10.0),
+            track=TrackState(s_lap=1500.0, grade=0.0, a_lat_g=2.5, zone=None, pre_zone=None, in_pu_cut=False),
+            ctx=RaceContext(is_sc_vsc=True, overtake_enabled=False, interval_s=1.0, gap_to_leader_s=1.0, rho=1.18, wind_speed=1.0, lap_number=10, compound="MEDIUM"),
+        )
+        reasons = evaluate_sample_masks(masked, MaskConfig())
+        self.assertEqual(primary_mask_reason(reasons), MaskReason.SC_VSC)
+        self.assertIn(MaskReason.BRAKE, reasons)
+        self.assertIn(MaskReason.HIGH_CURVATURE, reasons)
+        self.assertIn(MaskReason.LOW_SPEED, reasons)
+
+    def test_synthetic_benchmark_smoke(self):
+        rows = benchmark_synthetic_filters(build_filter_suite()[:3], trials=5, seed=42)
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0]["filter"], "raw_diff")
+        self.assertGreater(rows[1]["noise_reduction_pct"], 0.0)
 
 
 if __name__ == "__main__":
