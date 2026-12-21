@@ -1,27 +1,59 @@
-"""Timestamp-aware longitudinal acceleration derivatives and change-point contrast scores."""
+"""Timestamp-aware longitudinal acceleration derivatives, EWMA smoothing, and change-point scores."""
 
 from __future__ import annotations
 
+import math
 
-def _window_ols_slope(
+from server.detector.telemetry.savgol import (
+    compute_savgol_irregular,
+    compute_savgol_uniform,
+    sliding_window_bounds,
+    window_ols_slope,
+)
+
+
+def compute_raw_diff(
     times: list[float],
     speeds_ms: list[float],
-    w_start: int,
-    w_end: int,
-    t_ref: float,
-) -> float | None:
-    count = w_end - w_start + 1
-    st = sv = stt = stv = 0.0
-    for j in range(w_start, w_end + 1):
-        # Center around t_ref to avoid catastrophic cancellation on large UTC epoch seconds
-        dt = times[j] - t_ref
-        v = speeds_ms[j]
-        st += dt
-        sv += v
-        stt += dt * dt
-        stv += dt * v
-    denom = count * stt - st * st
-    return (count * stv - st * sv) / denom if denom > 1e-9 else None
+    *,
+    max_gap_s: float = 1.0,
+) -> list[float | None]:
+    """Compute causal backward finite difference dv/dt on native irregular timestamps."""
+    n = len(times)
+    out: list[float | None] = [None] * n
+    for i in range(1, n):
+        dt = times[i] - times[i - 1]
+        if 0.0 < dt <= max_gap_s:
+            out[i] = (speeds_ms[i] - speeds_ms[i - 1]) / dt
+    return out
+
+
+def _ewma_step(prev: float | None, val: float | None, dt: float, tau_s: float) -> float | None:
+    if val is None:
+        return None
+    if prev is None or tau_s <= 0.0:
+        return val
+    alpha = 1.0 - math.exp(-dt / tau_s)
+    return alpha * val + (1.0 - alpha) * prev
+
+
+def compute_ewma_accel(
+    times: list[float],
+    speeds_ms: list[float],
+    *,
+    tau_s: float = 0.6,
+    max_gap_s: float = 1.0,
+) -> list[float | None]:
+    """Compute causal time-aware EWMA over raw finite-difference acceleration."""
+    raw = compute_raw_diff(times, speeds_ms, max_gap_s=max_gap_s)
+    n = len(times)
+    out: list[float | None] = [None] * n
+    prev: float | None = None
+    for i in range(n):
+        dt = times[i] - times[i - 1] if i > 0 else 0.0
+        prev = _ewma_step(prev, raw[i], dt, tau_s)
+        out[i] = prev
+    return out
 
 
 def compute_timestamp_slopes(
@@ -34,33 +66,11 @@ def compute_timestamp_slopes(
     max_gap_s: float = 1.0,
 ) -> list[float | None]:
     """Compute longitudinal acceleration dv/dt via timestamp-aware local OLS regression."""
-    n = len(times)
-    out: list[float | None] = [None] * n
-    half = window_s / 2.0
-    left = 0
-    right = 0
-
-    for i in range(n):
-        t_i = times[i]
-        lo_t = (t_i - window_s) if causal else (t_i - half)
-        hi_t = t_i if causal else (t_i + half)
-
-        while left < n and times[left] < lo_t:
-            left += 1
-        right = max(right, i)
-        while right + 1 < n and times[right + 1] <= hi_t:
-            right += 1
-
-        w_start = i
-        while w_start > left and (times[w_start] - times[w_start - 1]) <= max_gap_s:
-            w_start -= 1
-        w_end = i
-        while w_end < right and (times[w_end + 1] - times[w_end]) <= max_gap_s:
-            w_end += 1
-
-        if (w_end - w_start + 1) >= min_points:
-            out[i] = _window_ols_slope(times, speeds_ms, w_start, w_end, t_i)
-    return out
+    bounds = sliding_window_bounds(times, window_s, causal, max_gap_s)
+    return [
+        window_ols_slope(times, speeds_ms, ws, we, times[i]) if (we - ws + 1) >= min_points else None
+        for i, (ws, we) in enumerate(bounds)
+    ]
 
 
 def _in_side_bounds(
@@ -139,3 +149,13 @@ def compute_changepoint_scores(
         _changepoint_at(times, values, i, half_window_s, causal, min_points_per_side, max_gap_s)
         for i in range(len(times))
     ]
+
+
+__all__ = [
+    "compute_changepoint_scores",
+    "compute_ewma_accel",
+    "compute_raw_diff",
+    "compute_savgol_irregular",
+    "compute_savgol_uniform",
+    "compute_timestamp_slopes",
+]
