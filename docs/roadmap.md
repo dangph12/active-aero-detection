@@ -78,7 +78,7 @@
 
 **Đầu ra:** Báo cáo mức độ phù hợp với vùng FIA (V1).
 
-## Giai đoạn 8 — Giao diện demo & trải nghiệm trực quan (Web Replay)
+## Giai đoạn 8 — Giao diện demo & trải nghiệm trực quan (Web Replay) (đã xong)
 **Mục tiêu:** Cho phép cả người không theo dõi F1 bấm **"Bắt đầu"** để cảm nhận trực quan trạng thái Active Aero trên dữ liệu đua thật, đồng thời hỗ trợ soi timeline cho bước kiểm chứng video.
 - Lưu kết quả phát hiện (`Z_CONFIRMED`, `X_CONFIRMED`, `UNKNOWN`, lý do che mẫu và phần dư) vào PostgreSQL.
 - Xây dựng REST API trong `web/server/api/` cấp dữ liệu replay trọn gói theo từng vòng đua.
@@ -122,6 +122,6 @@
 | 5 | Thuật toán | Thiết kế bộ phát hiện | Đã xong |
 | 6 | Kiểm thử mô phỏng | V0 | Đã xong |
 | 7 | Đối chiếu vùng FIA | V1 | Đã xong |
-| 8 | Giao diện demo (Web Replay) | Demo trực quan & thu thập góp ý | Chưa làm |
+| 8 | Giao diện demo (Web Replay) | Demo trực quan & thu thập góp ý | Đã xong |
 | 9 | Đối chiếu video thực tế | V1b | Chưa làm |
 | 10 | Hiệu năng | Đánh giá tổng kết | Chưa làm |
