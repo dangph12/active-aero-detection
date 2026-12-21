@@ -1,18 +1,9 @@
-import { asc, eq, inArray, sql } from 'drizzle-orm'
+import { asc, eq, exists, inArray, sql } from 'drizzle-orm'
 import { createError, defineEventHandler } from 'nuxt/server'
 import { db, schema } from '../db'
 
 export default defineEventHandler(async () => {
   try {
-    const detectedRows = await db
-      .selectDistinct({ sessionKey: schema.aeroDetections.sessionKey })
-      .from(schema.aeroDetections)
-
-    const sessionKeys = detectedRows.map((r) => r.sessionKey)
-    if (sessionKeys.length === 0) {
-      return { sessions: [], defaultSessionKey: null }
-    }
-
     const sessionRows = await db
       .select({
         sessionKey: schema.sessions.sessionKey,
@@ -25,31 +16,45 @@ export default defineEventHandler(async () => {
       })
       .from(schema.sessions)
       .innerJoin(schema.meetings, eq(schema.sessions.meetingKey, schema.meetings.meetingKey))
-      .where(inArray(schema.sessions.sessionKey, sessionKeys))
+      .where(
+        exists(
+          db
+            .select({ one: sql`1` })
+            .from(schema.aeroDetections)
+            .where(eq(schema.aeroDetections.sessionKey, schema.sessions.sessionKey))
+            .limit(1),
+        ),
+      )
       .orderBy(asc(schema.meetings.meetingKey), asc(schema.sessions.sessionKey))
 
-    const driverRows = await db
-      .select({
-        sessionKey: schema.sessionDrivers.sessionKey,
-        driverNumber: schema.sessionDrivers.driverNumber,
-        nameAcronym: schema.sessionDrivers.nameAcronym,
-        fullName: schema.sessionDrivers.fullName,
-        teamName: schema.sessionDrivers.teamName,
-        teamColour: schema.sessionDrivers.teamColour,
-      })
-      .from(schema.sessionDrivers)
-      .where(inArray(schema.sessionDrivers.sessionKey, sessionKeys))
-      .orderBy(asc(schema.sessionDrivers.driverNumber))
+    const sessionKeys = sessionRows.map((r) => r.sessionKey)
+    if (sessionKeys.length === 0) {
+      return { sessions: [], defaultSessionKey: null }
+    }
 
-    const lapSummaryRows = await db
-      .select({
-        sessionKey: schema.aeroDetections.sessionKey,
-        minLap: sql<number>`MIN(${schema.aeroDetections.lapNumber})::int`,
-        maxLap: sql<number>`MAX(${schema.aeroDetections.lapNumber})::int`,
-      })
-      .from(schema.aeroDetections)
-      .where(inArray(schema.aeroDetections.sessionKey, sessionKeys))
-      .groupBy(schema.aeroDetections.sessionKey)
+    const [driverRows, lapSummaryRows] = await Promise.all([
+      db
+        .select({
+          sessionKey: schema.sessionDrivers.sessionKey,
+          driverNumber: schema.sessionDrivers.driverNumber,
+          nameAcronym: schema.sessionDrivers.nameAcronym,
+          fullName: schema.sessionDrivers.fullName,
+          teamName: schema.sessionDrivers.teamName,
+          teamColour: schema.sessionDrivers.teamColour,
+        })
+        .from(schema.sessionDrivers)
+        .where(inArray(schema.sessionDrivers.sessionKey, sessionKeys))
+        .orderBy(asc(schema.sessionDrivers.driverNumber)),
+      db
+        .select({
+          sessionKey: schema.laps.sessionKey,
+          minLap: sql<number>`MIN(${schema.laps.lapNumber})::int`,
+          maxLap: sql<number>`MAX(${schema.laps.lapNumber})::int`,
+        })
+        .from(schema.laps)
+        .where(inArray(schema.laps.sessionKey, sessionKeys))
+        .groupBy(schema.laps.sessionKey),
+    ])
 
     const driversBySession = new Map<number, typeof driverRows>()
     for (const d of driverRows) {
