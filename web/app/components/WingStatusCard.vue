@@ -12,10 +12,26 @@ const props = defineProps<{
 
 const stateInfo = computed(() => describeAeroState(props.sample))
 
-const badgeColor = computed(() => {
-  if (props.sample?.state === 'X_CONFIRMED') return 'success'
-  if (props.sample?.state === 'Z_CONFIRMED') return 'info'
-  return 'warning'
+const stateBadgeStyle = computed(() => {
+  if (props.sample?.state === 'X_CONFIRMED') {
+    return {
+      color: 'var(--aero-x-text)',
+      backgroundColor: 'var(--aero-x-band)',
+      borderColor: 'var(--aero-x)',
+    }
+  }
+  if (props.sample?.state === 'Z_CONFIRMED') {
+    return {
+      color: 'var(--aero-z-text)',
+      backgroundColor: 'var(--aero-z-band)',
+      borderColor: 'var(--aero-z)',
+    }
+  }
+  return {
+    color: 'var(--aero-unknown-text)',
+    backgroundColor: 'var(--aero-unknown-band)',
+    borderColor: 'var(--aero-unknown)',
+  }
 })
 
 const flapAngle = computed(() => {
@@ -54,37 +70,48 @@ const teamHex = computed(() => {
             <span class="text-base font-bold text-slate-900 dark:text-slate-100">
               {{ driver?.fullName ?? `#${driver?.driverNumber ?? ''}` }}
             </span>
-            <UBadge v-if="sample?.zone" color="error" variant="subtle" size="sm">
+            <span
+              v-if="sample?.zone"
+              class="inline-flex items-center rounded border px-1.5 py-0.5 text-xs font-semibold"
+              style="
+                color: var(--aero-zone-text);
+                background-color: var(--aero-zone-glow);
+                border-color: var(--aero-zone);
+              "
+            >
               Straight Zone {{ sample.zone }}
-            </UBadge>
+            </span>
           </div>
           <p class="text-xs text-slate-500 dark:text-slate-400">{{ driver?.teamName ?? '' }}</p>
         </div>
       </div>
 
-      <UBadge :color="badgeColor" variant="soft" size="md">
+      <span
+        class="inline-flex items-center rounded-md border px-2.5 py-1 font-mono text-xs font-semibold"
+        :style="stateBadgeStyle"
+      >
         {{ sample?.state ?? 'LOADING' }}
-      </UBadge>
+      </span>
     </div>
 
-    <!-- Wing diagram + live speed -->
+    <!-- Wing diagram + live speed (flat hairline divider, no nested card) -->
     <div
-      class="my-3 grid grid-cols-12 items-center gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-800/80 dark:bg-slate-900/60"
+      class="my-3 grid grid-cols-12 items-center gap-3 border-y border-slate-200 py-3 dark:border-slate-800/80"
     >
       <div class="col-span-6 flex flex-col items-center">
         <svg viewBox="0 0 180 78" class="h-16 w-full max-w-[180px]">
           <!-- Airflow lines -->
           <path
             d="M 10 22 H 168"
-            :stroke="stateInfo.hex"
-            stroke-opacity="0.35"
+            :stroke="stateInfo.colorVar"
+            stroke-opacity="0.4"
             stroke-width="2"
             stroke-dasharray="6 5"
           />
           <path
             d="M 10 46 H 168"
-            :stroke="stateInfo.hex"
-            stroke-opacity="0.25"
+            :stroke="stateInfo.colorVar"
+            stroke-opacity="0.28"
             stroke-width="2"
             stroke-dasharray="6 5"
           />
@@ -92,7 +119,7 @@ const teamHex = computed(() => {
           <path
             d="M 42 52 Q 82 56 126 48"
             fill="none"
-            stroke="#94a3b8"
+            stroke="var(--aero-wing-main)"
             stroke-width="6"
             stroke-linecap="round"
           />
@@ -104,13 +131,16 @@ const teamHex = computed(() => {
             <path
               d="M 60 30 Q 94 32 126 30"
               fill="none"
-              :stroke="stateInfo.hex"
+              :stroke="stateInfo.colorVar"
               stroke-width="7"
               stroke-linecap="round"
             />
           </g>
         </svg>
-        <span class="mt-1 text-center text-xs font-semibold" :class="stateInfo.colorClass">
+        <span
+          class="mt-1 text-center text-xs font-semibold"
+          :style="{ color: stateInfo.textColorVar }"
+        >
           {{ stateInfo.title }}
         </span>
       </div>
@@ -170,10 +200,10 @@ const teamHex = computed(() => {
       </div>
     </div>
 
-    <!-- Technical diagnostics (optional toggle) -->
+    <!-- Technical diagnostics (optional toggle, flat divider) -->
     <div
       v-if="showTechnical && sample"
-      class="mt-3 grid grid-cols-3 gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs tabular-nums dark:border-slate-800 dark:bg-slate-900/70"
+      class="mt-3 grid grid-cols-3 gap-2 border-t border-slate-200 pt-2.5 text-xs tabular-nums dark:border-slate-800"
     >
       <div>
         <div class="text-slate-500">Residual r(t)</div>
@@ -202,10 +232,10 @@ const teamHex = computed(() => {
       class="mt-3 flex items-center justify-between border-t border-slate-200 pt-2 text-xs text-slate-500 tabular-nums dark:border-slate-800/80 dark:text-slate-400"
     >
       <span>Tỉ lệ cả vòng:</span>
-      <div class="flex items-center gap-3">
-        <span class="text-emerald-600 dark:text-emerald-400">X {{ summary.xPct }}%</span>
-        <span class="text-sky-600 dark:text-sky-400">Z {{ summary.zPct }}%</span>
-        <span class="text-amber-600 dark:text-amber-400">? {{ summary.unknownPct }}%</span>
+      <div class="flex items-center gap-3 font-medium">
+        <span style="color: var(--aero-x-text)">X {{ summary.xPct }}%</span>
+        <span style="color: var(--aero-z-text)">Z {{ summary.zPct }}%</span>
+        <span style="color: var(--aero-unknown-text)">? {{ summary.unknownPct }}%</span>
       </div>
     </div>
   </div>

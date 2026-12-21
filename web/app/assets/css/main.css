@@ -1,2 +1,59 @@
 @import 'tailwindcss';
 @import '@nuxt/ui';
+
+:root {
+  /* Vibrant graphic/stroke colors for wing flap, map ring, and legend swatches */
+  --aero-x: #10b981;
+  --aero-z: #0284c7;
+  --aero-unknown: #eab308;
+
+  /* Accessible WCAG AA (>= 5:1) text colors on light surfaces */
+  --aero-x-text: #047857;
+  --aero-z-text: #0369a1;
+  --aero-unknown-text: #854d0e;
+
+  /* Clearly distinguishable timeline & badge background fills on light mode */
+  --aero-x-band: rgba(16, 185, 129, 0.3);
+  --aero-z-band: rgba(14, 165, 233, 0.24);
+  --aero-unknown-band: rgba(250, 204, 21, 0.36);
+
+  --aero-zone: #dc2626;
+  --aero-zone-glow: rgba(220, 38, 38, 0.16);
+  --aero-zone-text: #991b1b;
+  --aero-residual: #86198f;
+  --aero-speed-line: #0f172a;
+  --aero-grid: #cbd5e1;
+  --aero-playhead: #0369a1;
+  --aero-track-outer: #cbd5e1;
+  --aero-track-inner: #64748b;
+  --aero-surface-svg: #ffffff;
+  --aero-ink-svg: #0f172a;
+  --aero-wing-main: #475569;
+}
+
+.dark {
+  --aero-x: #22c55e;
+  --aero-z: #38bdf8;
+  --aero-unknown: #facc15;
+
+  --aero-x-text: #4ade80;
+  --aero-z-text: #7dd3fc;
+  --aero-unknown-text: #fde047;
+
+  --aero-x-band: rgba(34, 197, 94, 0.3);
+  --aero-z-band: rgba(56, 189, 248, 0.24);
+  --aero-unknown-band: rgba(250, 204, 21, 0.28);
+
+  --aero-zone: #ef4444;
+  --aero-zone-glow: rgba(239, 68, 68, 0.22);
+  --aero-zone-text: #fca5a5;
+  --aero-residual: #e879f9;
+  --aero-speed-line: #f8fafc;
+  --aero-grid: #1e293b;
+  --aero-playhead: #38bdf8;
+  --aero-track-outer: #1e293b;
+  --aero-track-inner: #334155;
+  --aero-surface-svg: #020617;
+  --aero-ink-svg: #f8fafc;
+  --aero-wing-main: #94a3b8;
+}

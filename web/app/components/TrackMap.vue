@@ -150,40 +150,11 @@ const focusDriver = computed(() =>
   props.drivers.find((d) => d.driverNumber === props.focusDriverNumber),
 )
 
-const focusStateHex = computed(() => {
-  if (props.focusState === 'X_CONFIRMED') return '#34d399'
-  if (props.focusState === 'Z_CONFIRMED') return '#38bdf8'
-  return '#fbbf24'
+const focusStateColor = computed(() => {
+  if (props.focusState === 'X_CONFIRMED') return 'var(--aero-x)'
+  if (props.focusState === 'Z_CONFIRMED') return 'var(--aero-z)'
+  return 'var(--aero-unknown)'
 })
-
-const colorMode = useColorMode()
-const isDark = computed(() => colorMode.value === 'dark')
-
-const svgPalette = computed(() =>
-  isDark.value
-    ? {
-        asphaltOuter: '#1e293b',
-        asphaltInner: '#334155',
-        badgeBg: '#020617',
-        badgeText: '#fca5a5',
-        tooltipBg: '#0f172a',
-        tooltipText: '#f8fafc',
-        carBorder: '#020617',
-        carHoverBorder: '#f8fafc',
-        focusLabel: '#f8fafc',
-      }
-    : {
-        asphaltOuter: '#cbd5e1',
-        asphaltInner: '#94a3b8',
-        badgeBg: '#ffffff',
-        badgeText: '#dc2626',
-        tooltipBg: '#ffffff',
-        tooltipText: '#0f172a',
-        carBorder: '#ffffff',
-        carHoverBorder: '#0f172a',
-        focusLabel: '#0f172a',
-      },
-)
 
 const focusTeamHex = computed(() => {
   const c = focusDriver.value?.teamColour
@@ -196,17 +167,20 @@ const focusTeamHex = computed(() => {
     class="relative flex h-full flex-col rounded-xl border border-slate-200 bg-white p-3 transition-colors dark:border-slate-800 dark:bg-slate-950/90"
   >
     <div
-      class="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400"
+      class="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400"
     >
       <div class="flex items-center gap-2">
         <span class="font-medium text-slate-900 dark:text-slate-200">{{
           circuitName ?? 'Bản đồ đường đua'
         }}</span>
-        <span class="text-slate-400 dark:text-slate-500">· Bấm vào xe để đổi góc nhìn</span>
+        <span class="text-slate-600 dark:text-slate-400">· Bấm vào xe để đổi góc nhìn</span>
       </div>
       <div class="flex items-center gap-3">
         <span class="inline-flex items-center gap-1.5">
-          <span class="h-1.5 w-5 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.8)]" />
+          <span
+            class="h-1.5 w-5 rounded-full"
+            style="background-color: var(--aero-zone); box-shadow: 0 0 8px var(--aero-zone-glow)"
+          />
           Straight Zone (A1–A{{ zones.length || 4 }})
         </span>
       </div>
@@ -223,7 +197,7 @@ const focusTeamHex = computed(() => {
         <path
           :d="trackPath"
           fill="none"
-          :stroke="svgPalette.asphaltOuter"
+          stroke="var(--aero-track-outer)"
           :stroke-width="15 * strokeScale"
           stroke-linejoin="round"
           stroke-linecap="round"
@@ -232,7 +206,7 @@ const focusTeamHex = computed(() => {
         <path
           :d="trackPath"
           fill="none"
-          :stroke="svgPalette.asphaltInner"
+          stroke="var(--aero-track-inner)"
           :stroke-width="8 * strokeScale"
           stroke-linejoin="round"
           stroke-linecap="round"
@@ -245,8 +219,7 @@ const focusTeamHex = computed(() => {
             :key="`${z.code}-glow-${idx}`"
             :d="d"
             fill="none"
-            stroke="#ef4444"
-            stroke-opacity="0.22"
+            stroke="var(--aero-zone-glow)"
             :stroke-width="14 * strokeScale"
             stroke-linecap="round"
             stroke-linejoin="round"
@@ -256,7 +229,7 @@ const focusTeamHex = computed(() => {
             :key="`${z.code}-line-${idx}`"
             :d="d"
             fill="none"
-            stroke="#ef4444"
+            stroke="var(--aero-zone)"
             stroke-opacity="0.92"
             :stroke-width="4.2 * strokeScale"
             stroke-linecap="round"
@@ -269,17 +242,17 @@ const focusTeamHex = computed(() => {
               :width="48 * strokeScale"
               :height="26 * strokeScale"
               :rx="6 * strokeScale"
-              :fill="svgPalette.badgeBg"
-              fill-opacity="0.92"
-              stroke="#ef4444"
-              stroke-opacity="0.65"
+              fill="var(--aero-surface-svg)"
+              fill-opacity="0.94"
+              stroke="var(--aero-zone)"
+              stroke-opacity="0.7"
               :stroke-width="1.8 * strokeScale"
             />
             <text
               :x="z.labelX"
               :y="z.labelY - 27 * strokeScale"
               text-anchor="middle"
-              :fill="svgPalette.badgeText"
+              fill="var(--aero-zone-text)"
               :font-size="18 * strokeScale"
               font-weight="700"
             >
@@ -305,8 +278,8 @@ const focusTeamHex = computed(() => {
             :fill="car.colour"
             :stroke="
               hoveredDriverNumber === car.driverNumber
-                ? svgPalette.carHoverBorder
-                : svgPalette.carBorder
+                ? 'var(--aero-ink-svg)'
+                : 'var(--aero-surface-svg)'
             "
             :stroke-width="2 * strokeScale"
             fill-opacity="0.92"
@@ -325,8 +298,8 @@ const focusTeamHex = computed(() => {
             :width="116 * strokeScale"
             :height="34 * strokeScale"
             :rx="8 * strokeScale"
-            :fill="svgPalette.tooltipBg"
-            fill-opacity="0.95"
+            fill="var(--aero-surface-svg)"
+            fill-opacity="0.96"
             :stroke="hoveredCar.colour"
             :stroke-width="2.5 * strokeScale"
           />
@@ -338,7 +311,7 @@ const focusTeamHex = computed(() => {
                 : hoveredCar.py - 32 * strokeScale
             "
             text-anchor="middle"
-            :fill="svgPalette.tooltipText"
+            fill="var(--aero-ink-svg)"
             :font-size="22 * strokeScale"
             font-weight="700"
           >
@@ -352,15 +325,15 @@ const focusTeamHex = computed(() => {
             :cx="projectedFocus.px"
             :cy="projectedFocus.py"
             :r="24 * strokeScale"
-            :fill="focusStateHex"
-            fill-opacity="0.24"
+            :fill="focusStateColor"
+            fill-opacity="0.26"
           />
           <circle
             :cx="projectedFocus.px"
             :cy="projectedFocus.py"
             :r="14 * strokeScale"
             :fill="focusTeamHex"
-            :stroke="focusStateHex"
+            :stroke="focusStateColor"
             :stroke-width="4.2 * strokeScale"
           />
           <text
@@ -371,7 +344,7 @@ const focusTeamHex = computed(() => {
             "
             :y="projectedFocus.py + 8 * strokeScale"
             :text-anchor="focusLabelOnLeft ? 'end' : 'start'"
-            :fill="svgPalette.focusLabel"
+            fill="var(--aero-ink-svg)"
             :font-size="24 * strokeScale"
             font-weight="700"
             class="pointer-events-none"

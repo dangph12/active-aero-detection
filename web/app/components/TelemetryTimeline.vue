@@ -106,15 +106,12 @@ const residualPath = computed(() => {
   return d
 })
 
-const colorMode = useColorMode()
-const isDark = computed(() => colorMode.value === 'dark')
-
 const playheadPct = computed(() => ratioOf(props.currentTime) * 100)
 
 function bandFill(state: AeroState): string {
-  if (state === 'X_CONFIRMED') return 'rgba(52, 211, 153, 0.24)'
-  if (state === 'Z_CONFIRMED') return 'rgba(56, 189, 248, 0.08)'
-  return 'rgba(251, 191, 36, 0.16)'
+  if (state === 'X_CONFIRMED') return 'var(--aero-x-band)'
+  if (state === 'Z_CONFIRMED') return 'var(--aero-z-band)'
+  return 'var(--aero-unknown-band)'
 }
 
 function handlePointer(event: MouseEvent) {
@@ -138,29 +135,32 @@ function handlePointer(event: MouseEvent) {
           >Timeline tốc độ & trạng thái Active Aero</span
         >
         <span class="inline-flex items-center gap-1">
-          <span class="h-2.5 w-2.5 rounded-sm bg-emerald-500/70 dark:bg-emerald-400/60" /> Cánh mở
+          <span class="h-2.5 w-2.5 rounded-sm" style="background-color: var(--aero-x)" /> Cánh mở
           (X)
         </span>
         <span class="inline-flex items-center gap-1">
-          <span class="h-2.5 w-2.5 rounded-sm bg-sky-500/50 dark:bg-sky-400/40" /> Cánh đóng (Z)
+          <span class="h-2.5 w-2.5 rounded-sm" style="background-color: var(--aero-z)" /> Cánh đóng
+          (Z)
         </span>
         <span class="inline-flex items-center gap-1">
-          <span class="h-2.5 w-2.5 rounded-sm bg-amber-500/60 dark:bg-amber-400/50" /> Chưa rõ (?)
+          <span class="h-2.5 w-2.5 rounded-sm" style="background-color: var(--aero-unknown)" />
+          Chưa rõ (?)
         </span>
         <span
           v-if="showTechnical"
-          class="inline-flex items-center gap-1 text-fuchsia-600 dark:text-fuchsia-300"
+          class="inline-flex items-center gap-1"
+          style="color: var(--aero-residual)"
         >
-          <span class="h-0.5 w-3 bg-fuchsia-500 dark:bg-fuchsia-400" /> Residual r(t)
+          <span class="h-0.5 w-3" style="background-color: var(--aero-residual)" /> Residual r(t)
         </span>
       </div>
-      <span class="text-slate-400 dark:text-slate-500">Bấm lên biểu đồ để tua nhanh</span>
+      <span class="text-slate-600 dark:text-slate-400">Bấm lên biểu đồ để tua nhanh</span>
     </div>
 
     <div class="flex items-stretch gap-2">
-      <!-- Crisp HTML Y-axis labels (never stretched) -->
+      <!-- Crisp HTML Y-axis labels (never stretched, >= 11px) -->
       <div
-        class="relative w-7 shrink-0 pt-5 text-right font-mono text-[10px] text-slate-500 tabular-nums select-none"
+        class="relative w-7 shrink-0 pt-5 text-right font-mono text-[11px] text-slate-600 tabular-nums select-none dark:text-slate-400"
       >
         <span
           v-for="v in [300, 200, 100]"
@@ -174,13 +174,19 @@ function handlePointer(event: MouseEvent) {
 
       <!-- Interactive plot area -->
       <div ref="chartRef" class="relative flex-1 cursor-pointer select-none" @click="handlePointer">
-        <!-- Crisp HTML Straight Zone strips -->
-        <div class="relative mb-1 h-4 w-full">
+        <!-- Crisp HTML Straight Zone strips (>= 11px, high contrast) -->
+        <div class="relative mb-1 h-[18px] w-full">
           <div
             v-for="(z, idx) in zoneStrips"
             :key="`zb-${idx}`"
-            class="absolute top-0 flex h-4 items-center justify-center overflow-hidden rounded border border-red-500/65 bg-red-500/15 px-1 text-[10px] font-bold text-red-600 dark:bg-red-500/20 dark:text-red-300"
-            :style="{ left: `${z.leftPct}%`, width: `${z.widthPct}%` }"
+            class="absolute top-0 flex h-[18px] items-center justify-center overflow-hidden rounded border px-1 text-[11px] font-bold"
+            :style="{
+              left: `${z.leftPct}%`,
+              width: `${z.widthPct}%`,
+              color: 'var(--aero-zone-text)',
+              backgroundColor: 'var(--aero-zone-glow)',
+              borderColor: 'var(--aero-zone)',
+            }"
           >
             {{ z.code }}
           </div>
@@ -208,7 +214,7 @@ function handlePointer(event: MouseEvent) {
               :x2="W"
               :y1="yOfSpeed(v)"
               :y2="yOfSpeed(v)"
-              :stroke="isDark ? '#1e293b' : '#e2e8f0'"
+              stroke="var(--aero-grid)"
               stroke-dasharray="4 4"
             />
 
@@ -217,9 +223,9 @@ function handlePointer(event: MouseEvent) {
               v-if="showTechnical && residualPath"
               :d="residualPath"
               fill="none"
-              :stroke="isDark ? '#e879f9' : '#c026d3'"
+              stroke="var(--aero-residual)"
               stroke-width="1.5"
-              stroke-opacity="0.85"
+              stroke-opacity="0.9"
               vector-effect="non-scaling-stroke"
             />
 
@@ -228,7 +234,7 @@ function handlePointer(event: MouseEvent) {
               v-if="speedPath"
               :d="speedPath"
               fill="none"
-              :stroke="isDark ? '#f8fafc' : '#0f172a'"
+              stroke="var(--aero-speed-line)"
               stroke-width="2"
               stroke-linejoin="round"
               vector-effect="non-scaling-stroke"
@@ -237,11 +243,12 @@ function handlePointer(event: MouseEvent) {
 
           <!-- Crisp HTML playhead cursor -->
           <div
-            class="pointer-events-none absolute top-0 bottom-0 w-0.5 -translate-x-1/2 bg-sky-400"
-            :style="{ left: `${playheadPct}%` }"
+            class="pointer-events-none absolute top-0 bottom-0 w-0.5 -translate-x-1/2"
+            :style="{ left: `${playheadPct}%`, backgroundColor: 'var(--aero-playhead)' }"
           >
             <span
-              class="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full bg-sky-400"
+              class="absolute -top-1 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full"
+              style="background-color: var(--aero-playhead)"
             />
           </div>
         </div>

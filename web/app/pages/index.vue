@@ -19,7 +19,7 @@ const selectedLapNumber = ref<number>(15)
 const showTechnical = ref(false)
 
 const replay = ref<ReplayPayload | null>(null)
-const loading = ref(false)
+const loading = ref(true)
 const errorMessage = ref<string | null>(null)
 
 const isPlaying = ref(false)
@@ -176,9 +176,12 @@ onMounted(async () => {
         selectedLapNumber.value = sess.defaultLapNumber
       }
       await fetchReplay()
+    } else {
+      loading.value = false
     }
   } catch {
     errorMessage.value = 'Không kết nối được cơ sở dữ liệu PostgreSQL.'
+    loading.value = false
   }
 })
 
@@ -370,8 +373,14 @@ const trafficPositions = computed(() => {
         <div class="flex items-center gap-3">
           <UButton
             :color="isPlaying ? 'neutral' : 'primary'"
+            :icon="isPlaying ? 'i-lucide-pause' : 'i-lucide-play'"
             size="lg"
             class="min-w-34 justify-center font-semibold"
+            :class="
+              !isPlaying
+                ? '!bg-emerald-700 !text-white hover:!bg-emerald-800 dark:!bg-emerald-400 dark:!text-slate-950 dark:hover:!bg-emerald-300'
+                : ''
+            "
             :disabled="!replay || loading"
             @click="togglePlay"
           >
@@ -389,7 +398,7 @@ const trafficPositions = computed(() => {
               :class="
                 playbackSpeed === spd
                   ? 'bg-white font-semibold text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
-                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  : 'text-slate-700 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
               "
               @click="playbackSpeed = spd"
             >
@@ -406,30 +415,36 @@ const trafficPositions = computed(() => {
 
         <!-- Session / Driver / Lap selectors + theme switch -->
         <div class="flex flex-wrap items-center gap-2.5">
-          <USelect
-            v-if="sessionOptions.length > 0"
-            v-model="selectedSessionKey"
-            :items="sessionOptions"
-            value-key="value"
-            size="md"
-            class="w-68"
-          />
-          <USelect
-            v-if="driverOptions.length > 0"
-            v-model="selectedDriverNumber"
-            :items="driverOptions"
-            value-key="value"
-            size="md"
-            class="w-52"
-          />
-          <USelect
-            v-if="lapOptions.length > 0"
-            v-model="selectedLapNumber"
-            :items="lapOptions"
-            value-key="value"
-            size="md"
-            class="w-32"
-          />
+          <template v-if="sessionOptions.length > 0">
+            <USelect
+              v-model="selectedSessionKey"
+              :items="sessionOptions"
+              value-key="value"
+              size="md"
+              class="w-68"
+            />
+            <USelect
+              v-if="driverOptions.length > 0"
+              v-model="selectedDriverNumber"
+              :items="driverOptions"
+              value-key="value"
+              size="md"
+              class="w-52"
+            />
+            <USelect
+              v-if="lapOptions.length > 0"
+              v-model="selectedLapNumber"
+              :items="lapOptions"
+              value-key="value"
+              size="md"
+              class="w-32"
+            />
+          </template>
+          <template v-else-if="loading">
+            <USkeleton class="h-9 w-68 rounded-md" />
+            <USkeleton class="h-9 w-52 rounded-md" />
+            <USkeleton class="h-9 w-32 rounded-md" />
+          </template>
 
           <USwitch v-model="showTechnical" label="Chi tiết kỹ thuật" size="md" />
           <UColorModeButton size="md" variant="outline" color="neutral" />
@@ -437,23 +452,39 @@ const trafficPositions = computed(() => {
       </div>
 
       <!-- Scrubber bar -->
-      <div v-if="replay" class="mx-auto mt-3 max-w-360">
-        <USlider v-model="currentTime" :min="0" :max="replay.durationS" :step="0.05" size="md" />
+      <div class="mx-auto mt-3 max-w-360">
+        <USlider
+          v-if="replay"
+          v-model="currentTime"
+          :min="0"
+          :max="replay.durationS"
+          :step="0.05"
+          size="md"
+        />
+        <USkeleton v-else class="h-2.5 w-full rounded-full" />
       </div>
     </header>
 
     <!-- Main 1-screen replay workspace -->
-    <main class="mx-auto flex w-full max-w-360 flex-1 flex-col gap-3 p-3">
+    <main class="relative mx-auto flex w-full max-w-360 flex-1 flex-col gap-3 p-3">
       <UAlert v-if="errorMessage" color="error" variant="subtle" :title="errorMessage" />
 
-      <div
-        v-if="loading && !replay"
-        class="flex flex-1 items-center justify-center text-sm text-slate-400"
-      >
-        Đang tải dữ liệu telemetry vòng đua...
-      </div>
+      <ReplayLoadingScreen v-if="loading && !replay" />
 
       <template v-else-if="replay">
+        <div
+          v-if="loading"
+          class="pointer-events-none absolute inset-x-0 top-5 z-20 flex justify-center"
+        >
+          <div
+            class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-slate-700 shadow-md backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200"
+          >
+            <span
+              class="h-3.5 w-3.5 rounded-full border-2 border-emerald-500/30 border-t-emerald-400 animate-spin"
+            />
+            Đang tải dữ liệu vòng đua...
+          </div>
+        </div>
         <div class="grid flex-1 grid-cols-1 gap-3 lg:grid-cols-12">
           <div class="lg:col-span-8">
             <TrackMap

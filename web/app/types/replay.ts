@@ -95,15 +95,15 @@ const FLAG_LABELS: Record<string, string> = {
 export function describeAeroState(sample: ReplaySample | null): {
   title: string
   description: string
-  colorClass: string
-  hex: string
+  colorVar: string
+  textColorVar: string
 } {
   if (!sample) {
     return {
       title: 'Đang tải dữ liệu...',
       description: 'Chọn chặng đua và bấm Bắt đầu để xem trực quan Active Aero.',
-      colorClass: 'text-slate-400',
-      hex: '#94a3b8',
+      colorVar: 'var(--aero-wing-main)',
+      textColorVar: 'var(--aero-wing-main)',
     }
   }
   if (sample.state === 'X_CONFIRMED') {
@@ -111,8 +111,8 @@ export function describeAeroState(sample: ReplaySample | null): {
     return {
       title: 'Cánh mở — Tăng tốc đoạn thẳng',
       description: `Cánh gió mở phẳng giảm lực cản, xe vọt tốc độ rõ rệt${zoneTxt}.`,
-      colorClass: 'text-emerald-400',
-      hex: '#34d399',
+      colorVar: 'var(--aero-x)',
+      textColorVar: 'var(--aero-x-text)',
     }
   }
   if (sample.state === 'Z_CONFIRMED') {
@@ -121,8 +121,8 @@ export function describeAeroState(sample: ReplaySample | null): {
       description: sample.zone
         ? `Xe đang ở Straight Zone ${sample.zone} nhưng gia tốc khớp trạng thái cánh đóng (hoặc đang tiết kiệm/sạc điện ERS).`
         : 'Cánh gió đóng để tạo lực ép giữ xe bám mặt đường.',
-      colorClass: 'text-sky-400',
-      hex: '#38bdf8',
+      colorVar: 'var(--aero-z)',
+      textColorVar: 'var(--aero-z-text)',
     }
   }
   const maskText = sample.maskReason ? (MASK_LABELS[sample.maskReason] ?? sample.maskReason) : null
@@ -133,8 +133,8 @@ export function describeAeroState(sample: ReplaySample | null): {
     description: reason
       ? `Tạm giữ trạng thái không chắc chắn vì: ${reason}.`
       : 'Tín hiệu gia tốc đang chuyển tiếp.',
-    colorClass: 'text-amber-400',
-    hex: '#fbbf24',
+    colorVar: 'var(--aero-unknown)',
+    textColorVar: 'var(--aero-unknown-text)',
   }
 }
 
