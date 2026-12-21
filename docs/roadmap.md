@@ -55,7 +55,7 @@
 
 **Đầu ra:** Đặc tả thuật toán phát hiện.
 
-## Giai đoạn 6 — Kiểm chứng trên dữ liệu mô phỏng (V0)
+## Giai đoạn 6 — Kiểm chứng trên dữ liệu mô phỏng (V0) (đã xong)
 **Mục tiêu:** Kiểm tra xem thuật toán có hoạt động đúng trong điều kiện kiểm soát được hay không.
 - Tạo các quỹ đạo mô phỏng cho Z-mode và X-mode kèm nhiễu lượng tử hóa tốc độ số nguyên `km/h` ở tần số lấy mẫu không đều (`~3.7–4 Hz`).
 - Quét `Δk` (và `ΔCd`) qua các khoảng giá trị hợp lý.
@@ -84,6 +84,8 @@
 - Xây dựng REST API trong `web/server/api/` cấp dữ liệu replay trọn gói theo từng vòng đua.
 - Dựng trang replay duy nhất tại `web/app/pages/index.vue` theo [ui-guidelines.md](ui-guidelines.md): nút **"Bắt đầu"**, thanh tua, bản đồ đường đua SVG, thẻ trạng thái cánh gió và timeline telemetry đồng bộ 60fps.
 - Thu thập phản hồi sớm từ người xem để tinh chỉnh cách truyền đạt và hiển thị trạng thái `UNKNOWN`.
+- *(Mở rộng AI — Admin Dashboard)* Cho phép Admin tải lên PDF tài liệu FIA (`Doc 6` Circuit Map, `Doc 7` Power Unit Info, Section B/C Issue) để LLM trích xuất tự động ra cấu hình đường đua dạng JSON (`straight_zones`, `power_unit_windows`, giới hạn ERS), kiểm tra schema và chờ Admin duyệt trước khi lưu vào PostgreSQL.
+- *(Mở rộng AI — Giải thích kết quả)* Tích hợp LLM diễn giải các đoạn phát hiện bất thường và khoảng `UNKNOWN` (ví dụ `CLOSE_TOW`, `SUPERCLIP_GUARD`, mặt nạ độ cong/chuyển số) bằng ngôn ngữ tự nhiên cho người xem không rành F1.
 
 **Đầu ra:** Bản demo Web Replay chạy trên dữ liệu thực tế.
 
@@ -118,7 +120,7 @@
 | 3 | Khả năng nhận diện | Đánh giá tính khả thi | Đã xong |
 | 4 | Xử lý tín hiệu | Đặc tả tiền xử lý | Đã xong |
 | 5 | Thuật toán | Thiết kế bộ phát hiện | Đã xong |
-| 6 | Kiểm thử mô phỏng | V0 | Chưa làm |
+| 6 | Kiểm thử mô phỏng | V0 | Đã xong |
 | 7 | Đối chiếu vùng FIA | V1 | Chưa làm |
 | 8 | Giao diện demo (Web Replay) | Demo trực quan & thu thập góp ý | Chưa làm |
 | 9 | Đối chiếu video thực tế | V1b | Chưa làm |
