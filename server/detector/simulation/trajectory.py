@@ -87,6 +87,46 @@ def _integrate_speed(
     return speeds_ms, s_laps
 
 
+def _build_sample(
+    scenario: SimScenario,
+    t: float,
+    v_kmh: float,
+    v_ms: float,
+    s_lap: float,
+    accel: AccelSignal,
+) -> TelemetrySample:
+    braking = t >= scenario.x_close_s
+    car = CarSignal(
+        t=t,
+        v_ms=v_ms,
+        v_kmh=v_kmh,
+        throttle=0.0 if braking else 100.0,
+        brake=100.0 if braking else 0.0,
+        n_gear=7 if v_kmh < 285.0 else 8,
+        rpm=11500.0,
+        is_shift=False,
+    )
+    track = TrackState(
+        s_lap=s_lap,
+        grade=scenario.grade,
+        a_lat_g=0.1,
+        zone="SIM_A1" if (scenario.x_open_s <= t < scenario.x_close_s) else None,
+        pre_zone=None,
+        in_pu_cut=False,
+    )
+    ctx = RaceContext(
+        is_sc_vsc=False,
+        overtake_enabled=False,
+        interval_s=scenario.interval_s,
+        gap_to_leader_s=scenario.interval_s,
+        rho=DEFAULT_RHO,
+        wind_speed=abs(scenario.wind_ms),
+        lap_number=1,
+        compound="MEDIUM",
+    )
+    return TelemetrySample(session_key=90001, driver_number=1, car=car, accel=accel, track=track, ctx=ctx)
+
+
 def simulate_trajectory(scenario: SimScenario, *, seed: int = 2026) -> SimulatedRun:
     """Generate one irregular, quantized synthetic telemetry stream with exact ground truth."""
     rng = random.Random(seed)
@@ -110,45 +150,16 @@ def simulate_trajectory(scenario: SimScenario, *, seed: int = 2026) -> Simulated
     )
     baseline = DriverBaseline(driver_number=1, model=model, sigma_z=scenario.sigma_z, used_fallback=False)
 
-    samples: list[TelemetrySample] = []
-    truth_x: list[bool] = []
-    for i, t in enumerate(times):
-        braking = t >= scenario.x_close_s
-        is_x = scenario.enable_x_mode and (scenario.x_open_s <= t < scenario.x_close_s)
-        truth_x.append(is_x)
-        samples.append(
-            TelemetrySample(
-                session_key=90001,
-                driver_number=1,
-                car=CarSignal(
-                    t=t,
-                    v_ms=meas_v_ms[i],
-                    v_kmh=meas_v_kmh[i],
-                    throttle=0.0 if braking else 100.0,
-                    brake=100.0 if braking else 0.0,
-                    n_gear=7 if meas_v_kmh[i] < 285.0 else 8,
-                    rpm=11500.0,
-                    is_shift=False,
-                ),
-                accel=AccelSignal(raw=a_raw[i], obs=a_obs[i], causal=a_causal[i]),
-                track=TrackState(
-                    s_lap=s_laps[i],
-                    grade=scenario.grade,
-                    a_lat_g=0.1,
-                    zone="SIM_A1" if (scenario.x_open_s <= t < scenario.x_close_s) else None,
-                    pre_zone=None,
-                    in_pu_cut=False,
-                ),
-                ctx=RaceContext(
-                    is_sc_vsc=False,
-                    overtake_enabled=False,
-                    interval_s=scenario.interval_s,
-                    gap_to_leader_s=scenario.interval_s,
-                    rho=DEFAULT_RHO,
-                    wind_speed=abs(scenario.wind_ms),
-                    lap_number=1,
-                    compound="MEDIUM",
-                ),
-            )
+    samples = [
+        _build_sample(
+            scenario,
+            t,
+            meas_v_kmh[i],
+            meas_v_ms[i],
+            s_laps[i],
+            AccelSignal(raw=a_raw[i], obs=a_obs[i], causal=a_causal[i]),
         )
+        for i, t in enumerate(times)
+    ]
+    truth_x = [scenario.enable_x_mode and (scenario.x_open_s <= t < scenario.x_close_s) for t in times]
     return SimulatedRun(scenario=scenario, samples=samples, truth_x=truth_x, baseline=baseline)
