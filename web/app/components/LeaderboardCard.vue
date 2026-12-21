@@ -61,7 +61,9 @@ const standings = computed(() => {
   return entries.map((item, idx) => ({
     ...item,
     position: idx + 1,
-    teamHex: item.driver.teamColour ? `#${item.driver.teamColour.replace(/^#/, '')}` : '#94a3b8',
+    teamHex: item.driver.teamColour
+      ? `#${item.driver.teamColour.replace(/^#/, '')}`
+      : 'var(--aero-wing-main)',
   }))
 })
 

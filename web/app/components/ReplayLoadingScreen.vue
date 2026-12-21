@@ -11,7 +11,7 @@
         </div>
         <div class="relative flex flex-1 flex-col items-center justify-center gap-3">
           <div
-            class="flex h-12 w-12 items-center justify-center rounded-full border-2 border-emerald-500/30 border-t-emerald-400 animate-spin"
+            class="aero-spinner flex h-12 w-12 items-center justify-center rounded-full border-2 animate-spin"
           />
           <div class="text-center">
             <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">

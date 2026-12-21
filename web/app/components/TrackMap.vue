@@ -158,7 +158,7 @@ const focusStateColor = computed(() => {
 
 const focusTeamHex = computed(() => {
   const c = focusDriver.value?.teamColour
-  return c ? `#${c.replace(/^#/, '')}` : '#f8fafc'
+  return c ? `#${c.replace(/^#/, '')}` : 'var(--aero-ink-svg)'
 })
 </script>
 
@@ -186,7 +186,7 @@ const focusTeamHex = computed(() => {
       </div>
     </div>
 
-    <div class="relative flex min-h-[240px] flex-1 items-center justify-center lg:min-h-0">
+    <div class="relative flex min-h-60 flex-1 items-center justify-center lg:min-h-0">
       <svg
         v-if="trackPoints.length > 0"
         :viewBox="viewBox"

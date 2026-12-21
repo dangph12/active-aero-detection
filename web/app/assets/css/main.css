@@ -17,6 +17,13 @@
   --aero-z-band: rgba(14, 165, 233, 0.24);
   --aero-unknown-band: rgba(250, 204, 21, 0.36);
 
+  /* Primary play CTA & pedal telemetry bars */
+  --aero-play-bg: #047857;
+  --aero-play-bg-hover: #065f46;
+  --aero-play-fg: #ffffff;
+  --aero-throttle: #059669;
+  --aero-brake: #e11d48;
+
   --aero-zone: #dc2626;
   --aero-zone-glow: rgba(220, 38, 38, 0.16);
   --aero-zone-text: #991b1b;
@@ -44,6 +51,12 @@
   --aero-z-band: rgba(56, 189, 248, 0.24);
   --aero-unknown-band: rgba(250, 204, 21, 0.28);
 
+  --aero-play-bg: #34d399;
+  --aero-play-bg-hover: #6ee7b7;
+  --aero-play-fg: #020617;
+  --aero-throttle: #34d399;
+  --aero-brake: #fb7185;
+
   --aero-zone: #ef4444;
   --aero-zone-glow: rgba(239, 68, 68, 0.22);
   --aero-zone-text: #fca5a5;
@@ -56,4 +69,18 @@
   --aero-surface-svg: #020617;
   --aero-ink-svg: #f8fafc;
   --aero-wing-main: #94a3b8;
+}
+
+.aero-btn-play {
+  background-color: var(--aero-play-bg) !important;
+  color: var(--aero-play-fg) !important;
+}
+
+.aero-btn-play:hover:not(:disabled) {
+  background-color: var(--aero-play-bg-hover) !important;
+}
+
+.aero-spinner {
+  border-color: var(--aero-x-band);
+  border-top-color: var(--aero-x);
 }

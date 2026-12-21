@@ -45,15 +45,32 @@ const displaySpeed = computed(() => {
   return v != null ? Math.round(v) : '---'
 })
 
-const throttlePct = computed(() => Math.min(100, Math.max(0, props.sample?.throttle ?? 0)))
+const sensorDropout = computed(() => {
+  const t = props.sample?.throttle
+  const b = props.sample?.brake
+  return (t != null && t > 100) || (b != null && b > 100)
+})
+
+const throttleValid = computed(() => {
+  const v = props.sample?.throttle
+  return v != null && v >= 0 && v <= 100
+})
+
+const brakeValid = computed(() => {
+  const b = props.sample?.brake
+  return b != null && b >= 0 && b <= 100
+})
+
+const throttlePct = computed(() => (throttleValid.value ? props.sample!.throttle! : 0))
 const brakePct = computed(() => {
-  const b = props.sample?.brake ?? 0
-  return b > 1 ? Math.min(100, b) : b * 100
+  if (!brakeValid.value) return 0
+  const b = props.sample!.brake!
+  return b > 1 ? b : b * 100
 })
 
 const teamHex = computed(() => {
   const c = props.driver?.teamColour
-  return c ? `#${c.replace(/^#/, '')}` : '#94a3b8'
+  return c ? `#${c.replace(/^#/, '')}` : 'var(--aero-wing-main)'
 })
 </script>
 
@@ -185,36 +202,49 @@ const teamHex = computed(() => {
     </div>
 
     <!-- Plain Vietnamese explanation -->
-    <p class="min-h-[2.5rem] text-sm leading-snug text-slate-700 dark:text-slate-300">
+    <p class="min-h-10 text-sm leading-snug text-slate-700 dark:text-slate-300">
       {{ stateInfo.description }}
     </p>
 
-    <!-- Throttle / Brake bars -->
-    <div class="mt-3 space-y-2">
-      <div class="flex items-center gap-2 text-xs">
-        <span class="w-12 text-slate-500 dark:text-slate-400">Ga</span>
-        <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-          <div
-            class="h-full bg-emerald-500 transition-all duration-75 dark:bg-emerald-400"
-            :style="{ width: `${throttlePct}%` }"
-          />
-        </div>
-        <span class="w-9 text-right font-mono text-slate-700 tabular-nums dark:text-slate-300">
-          {{ Math.round(throttlePct) }}%
-        </span>
+    <!-- Throttle / Brake bars (replaced in-place on dropout so card height never shifts) -->
+    <div class="mt-2.5 flex min-h-10 flex-col justify-center space-y-1.5">
+      <div
+        v-if="sensorDropout"
+        class="flex h-10 items-center justify-center rounded border px-2.5 text-xs font-medium"
+        style="
+          color: var(--aero-unknown-text);
+          background-color: var(--aero-unknown-band);
+          border-color: var(--aero-unknown);
+        "
+      >
+        <span>Mất tín hiệu cảm biến bàn đạp từ xe</span>
       </div>
-      <div class="flex items-center gap-2 text-xs">
-        <span class="w-12 text-slate-500 dark:text-slate-400">Phanh</span>
-        <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-          <div
-            class="h-full bg-rose-500 transition-all duration-75 dark:bg-rose-400"
-            :style="{ width: `${brakePct}%` }"
-          />
+      <template v-else>
+        <div class="flex items-center gap-2 text-xs">
+          <span class="w-12 text-slate-500 dark:text-slate-400">Ga</span>
+          <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+            <div
+              class="h-full transition-all duration-75"
+              :style="{ width: `${throttlePct}%`, backgroundColor: 'var(--aero-throttle)' }"
+            />
+          </div>
+          <span class="w-9 text-right font-mono text-slate-700 tabular-nums dark:text-slate-300">
+            {{ throttleValid ? `${Math.round(throttlePct)}%` : '—' }}
+          </span>
         </div>
-        <span class="w-9 text-right font-mono text-slate-700 tabular-nums dark:text-slate-300">
-          {{ Math.round(brakePct) }}%
-        </span>
-      </div>
+        <div class="flex items-center gap-2 text-xs">
+          <span class="w-12 text-slate-500 dark:text-slate-400">Phanh</span>
+          <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+            <div
+              class="h-full transition-all duration-75"
+              :style="{ width: `${brakePct}%`, backgroundColor: 'var(--aero-brake)' }"
+            />
+          </div>
+          <span class="w-9 text-right font-mono text-slate-700 tabular-nums dark:text-slate-300">
+            {{ brakeValid ? `${Math.round(brakePct)}%` : '—' }}
+          </span>
+        </div>
+      </template>
     </div>
 
     <!-- Technical diagnostics (optional toggle, flat divider) -->

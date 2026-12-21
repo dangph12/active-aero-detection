@@ -175,11 +175,11 @@ function handlePointer(event: MouseEvent) {
       <!-- Interactive plot area -->
       <div ref="chartRef" class="relative flex-1 cursor-pointer select-none" @click="handlePointer">
         <!-- Crisp HTML Straight Zone strips (>= 11px, high contrast) -->
-        <div class="relative mb-1 h-[18px] w-full">
+        <div class="relative mb-1 h-4.5 w-full">
           <div
             v-for="(z, idx) in zoneStrips"
             :key="`zb-${idx}`"
-            class="absolute top-0 flex h-[18px] items-center justify-center overflow-hidden rounded border px-1 text-[11px] font-bold"
+            class="absolute top-0 flex h-4.5 items-center justify-center overflow-hidden rounded border px-1 text-[11px] font-bold"
             :style="{
               left: `${z.leftPct}%`,
               width: `${z.widthPct}%`,
@@ -193,7 +193,7 @@ function handlePointer(event: MouseEvent) {
         </div>
 
         <!-- Pure geometry SVG (curves + bands + grid) -->
-        <div class="relative h-[104px] w-full">
+        <div class="relative h-26 w-full">
           <svg :viewBox="`0 0 ${W} ${H}`" class="h-full w-full" preserveAspectRatio="none">
             <!-- State background bands -->
             <rect
