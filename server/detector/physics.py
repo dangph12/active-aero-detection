@@ -39,6 +39,9 @@ class PowerUnitCircuitConfig:
     c5_12_5_windows_m: tuple[tuple[float, float], ...] = ()
     max_power_reduction_kw_s: float | None = None
 
+    def in_alt1_window(self, s_lap: float) -> bool:
+        return in_any_window(s_lap, self.alt1_windows_m)
+
     def in_power_cut_window(self, s_lap: float) -> bool:
         return in_any_window(s_lap, self.alt1_windows_m) or in_any_window(s_lap, self.c5_12_4_windows_m)
 
@@ -60,11 +63,18 @@ class ZBaselineModel:
     n_samples: int = 0
     rmse: float = 0.0
 
-    def predict(self, v_ms: float, grade: float = 0.0, *, k_z_override: float | None = None) -> float:
+    def predict(
+        self,
+        v_ms: float,
+        grade: float = 0.0,
+        *,
+        k_z_override: float | None = None,
+        mode: ErsMode = "standard",
+    ) -> float:
         if v_ms <= 1.0:
             return 0.0
         k_val = self.k_z if k_z_override is None else k_z_override
-        scale = power_taper_scale(v_ms * 3.6) if self.use_ers_taper else 1.0
+        scale = power_taper_scale(v_ms * 3.6, mode=mode) if self.use_ers_taper else 1.0
         a_grade = (DEFAULT_M_KG / DEFAULT_M_EFF_KG) * G * grade
         return self.p_eff_per_kg * (scale / v_ms) - k_val * (v_ms * v_ms) - self.a_roll - a_grade
 

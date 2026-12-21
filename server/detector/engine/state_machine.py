@@ -101,12 +101,16 @@ class AeroStateMachine:
             return None
         return (sum(post) / len(post)) - (sum(pre) / len(pre))
 
+    def _predict_z(self, sample: TelemetrySample) -> float:
+        ers_mode = "alt1" if sample.track.in_alt1 else "standard"
+        return self._baseline.model.predict(sample.car.v_ms, sample.track.grade, mode=ers_mode)
+
     def _record_low_speed_straight(self, sample: TelemetrySample, primary: MaskReason) -> None:
         if primary != MaskReason.LOW_SPEED or sample.car.v_kmh < 180.0:
             return
         a_val = sample.accel.causal if self._cfg.mask_config.use_causal_accel else sample.accel.obs
         if a_val is not None:
-            res = a_val - self._baseline.model.predict(sample.car.v_ms, sample.track.grade)
+            res = a_val - self._predict_z(sample)
             self._record_history(sample.car.t, res / self._baseline.sigma_z)
 
     def _handle_masked(self, sample: TelemetrySample, primary: MaskReason) -> DetectionResult:
@@ -157,9 +161,13 @@ class AeroStateMachine:
     def _step_to_x(self, sample: TelemetrySample, z_score: float) -> ConfidenceFlag:
         close_tow = sample.ctx.interval_s is not None and 0.0 < sample.ctx.interval_s <= self._cfg.close_tow_interval_s
         req_cusum = self._cfg.cusum_threshold * (self._cfg.tow_cusum_multiplier if close_tow else 1.0)
-        cp_z = self._local_step_score(sample.car.t)
-        req_z = self._cfg.z_enter_threshold if cp_z is not None else (self._cfg.z_enter_threshold + self._cfg.no_pre_z_bonus)
-        step_ok = (cp_z >= self._cfg.cp_enter_threshold) if cp_z is not None else (z_score >= req_z)
+        if self._cfg.mode == DetectionMode.ZONE_CONSTRAINED:
+            req_z = self._cfg.z_enter_threshold
+            step_ok = True
+        else:
+            cp_z = self._local_step_score(sample.car.t)
+            req_z = self._cfg.z_enter_threshold if cp_z is not None else (self._cfg.z_enter_threshold + self._cfg.no_pre_z_bonus)
+            step_ok = (cp_z >= self._cfg.cp_enter_threshold) if cp_z is not None else (z_score >= req_z)
         if z_score >= req_z:
             self._enter_streak += 1
         else:
@@ -190,7 +198,7 @@ class AeroStateMachine:
         self._masked_hold = 0
         a_val = sample.accel.causal if self._cfg.mask_config.use_causal_accel else sample.accel.obs
         assert a_val is not None
-        residual = a_val - self._baseline.model.predict(sample.car.v_ms, sample.track.grade)
+        residual = a_val - self._predict_z(sample)
         z_score = residual / self._baseline.sigma_z
         self._record_history(sample.car.t, z_score)
         self._update_cusum(z_score)

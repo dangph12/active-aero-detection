@@ -32,6 +32,7 @@ class TrackState:
     zone: str | None
     pre_zone: str | None
     in_pu_cut: bool
+    in_alt1: bool = False
 
 
 @dataclass(frozen=True)

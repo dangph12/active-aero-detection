@@ -99,6 +99,14 @@ class DetectorEngineTests(unittest.TestCase):
         res = detect_driver_stream(stream, base, DetectorConfig(mode=DetectionMode.UNCONSTRAINED))
         self.assertTrue(all(r.state != AeroState.X_CONFIRMED for r in res))
 
+    def test_zone_constrained_relaxes_changepoint_gate_inside_zone(self):
+        base = _make_baseline()
+        stream = [_sample(i * 0.25, residual_delta=1.6, zone="A1", baseline=base) for i in range(6)]
+        uncon = detect_driver_stream(stream, base, DetectorConfig(mode=DetectionMode.UNCONSTRAINED))
+        zcon = detect_driver_stream(stream, base, DetectorConfig(mode=DetectionMode.ZONE_CONSTRAINED))
+        self.assertTrue(all(r.state != AeroState.X_CONFIRMED for r in uncon))
+        self.assertEqual(zcon[-1].state, AeroState.X_CONFIRMED)
+
     def test_superclip_guard_transitions_to_unknown_not_z_confirmed(self):
         base = _make_baseline()
         stream = [

@@ -223,10 +223,18 @@ def _load_driver_aux(db: Any, session_key: int, drv: int, track: TrackModel) -> 
 def _build_track_state(t_i: float, v_ms: float, track: TrackModel, aux: _DriverAuxStreams, pu: PowerUnitCircuitConfig) -> TrackState:
     s_lap = interpolate_s_lap(aux.loc_times, aux.loc_s, t_i, track.total_length_m)
     if s_lap is None:
-        return TrackState(None, 0.0, 0.0, None, None, False)
+        return TrackState(None, 0.0, 0.0, None, None, False, False)
     zone, pre_zone = track.classify_zone(s_lap)
     a_lat_g = (v_ms * v_ms * track.curvature_at(s_lap)) / G
-    return TrackState(s_lap, track.grade_at(s_lap), a_lat_g, zone, pre_zone, pu.in_power_cut_window(s_lap))
+    return TrackState(
+        s_lap,
+        track.grade_at(s_lap),
+        a_lat_g,
+        zone,
+        pre_zone,
+        pu.in_power_cut_window(s_lap),
+        pu.in_alt1_window(s_lap),
+    )
 
 
 def _build_race_context(t_i: float, sess_ctx: _SessionContextTables, aux: _DriverAuxStreams) -> RaceContext:
