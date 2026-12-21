@@ -35,12 +35,38 @@ def interpolate_s_lap(
     return (s0 + frac * ds) % total_length_m
 
 
+def _step_sc_window(
+    t: float,
+    cat: str,
+    msg: str,
+    sc_start: float | None,
+    in_red_flag: bool,
+    sc_windows: list[tuple[float, float]],
+) -> tuple[float | None, bool]:
+    is_sc_msg = cat == "SAFETYCAR" or "SAFETY CAR" in msg or "VSC" in msg
+    if "RED FLAG" in msg or "SESSION ABORTED" in msg:
+        return (t if sc_start is None else sc_start), True
+    if ("SESSION STARTED" in msg or "STANDING START" in msg or "ROLLING START" in msg) and sc_start is not None:
+        sc_windows.append((sc_start, t))
+        return None, False
+    if is_sc_msg and "DEPLOYED" in msg and sc_start is None:
+        return t, in_red_flag
+    if is_sc_msg and ("ENDING" in msg or "IN THIS LAP" in msg) and sc_start is not None:
+        sc_windows.append((sc_start, t + 20.0))
+        return None, False
+    if msg == "TRACK CLEAR" and sc_start is not None and not in_red_flag:
+        sc_windows.append((sc_start, t))
+        return None, False
+    return sc_start, in_red_flag
+
+
 def parse_race_control_windows(
     rc_rows: list[tuple[float, str | None, str | None]],
 ) -> tuple[list[tuple[float, float]], list[tuple[float, bool]]]:
     """Return (sc_vsc_windows, overtake_transitions) from sorted (t, category, message) rows."""
     sc_windows: list[tuple[float, float]] = []
     sc_start: float | None = None
+    in_red_flag = False
     overtake_events: list[tuple[float, bool]] = []
 
     for t, category, message in rc_rows:
@@ -50,13 +76,7 @@ def parse_race_control_windows(
             overtake_events.append((t, False))
         elif "OVERTAKE ENABLED" in msg:
             overtake_events.append((t, True))
-
-        is_sc_msg = cat == "SAFETYCAR" or "SAFETY CAR" in msg or "VSC" in msg
-        if is_sc_msg and "DEPLOYED" in msg and sc_start is None:
-            sc_start = t
-        elif is_sc_msg and ("ENDING" in msg or "IN THIS LAP" in msg) and sc_start is not None:
-            sc_windows.append((sc_start, t + 20.0))
-            sc_start = None
+        sc_start, in_red_flag = _step_sc_window(t, cat, msg, sc_start, in_red_flag, sc_windows)
     if sc_start is not None and rc_rows:
         sc_windows.append((sc_start, rc_rows[-1][0] + 60.0))
     return sc_windows, overtake_events

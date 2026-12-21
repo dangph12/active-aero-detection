@@ -49,6 +49,7 @@ from server.detector.telemetry import (
     load_pu_config,
     primary_mask_reason,
 )
+from server.detector.telemetry.context import parse_race_control_windows
 from server.tests.test_regression import FakePgConnection
 
 
@@ -245,6 +246,18 @@ class DetectorTelemetryAndMetricsTests(unittest.TestCase):
         self.assertEqual(len(rows), 3)
         self.assertEqual(rows[0]["filter"], "raw_diff")
         self.assertGreater(rows[1]["noise_reduction_pct"], 0.0)
+
+    def test_race_control_red_flag_closes_sc_window_on_session_restart(self):
+        rows: list[tuple[float, str | None, str | None]] = [
+            (100.0, "SafetyCar", "SAFETY CAR DEPLOYED"),
+            (150.0, "Other", "RED FLAG - RACE SUSPENDED"),
+            (250.0, "Flag", "TRACK CLEAR"),
+            (1200.0, "SessionStatus", "SESSION STARTED"),
+            (2000.0, "SafetyCar", "VSC DEPLOYED"),
+            (2100.0, "SafetyCar", "VSC ENDING"),
+        ]
+        wins, _ = parse_race_control_windows(rows)
+        self.assertEqual(wins, [(100.0, 1200.0), (2000.0, 2120.0)])
 
 
 if __name__ == "__main__":
