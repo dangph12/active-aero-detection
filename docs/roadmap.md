@@ -44,7 +44,7 @@
 
 **Đầu ra:** Đặc tả tiền xử lý dữ liệu telemetry.
 
-## Giai đoạn 5 — Thuật toán phát hiện và máy trạng thái
+## Giai đoạn 5 — Thuật toán phát hiện và máy trạng thái (đã xong)
 **Mục tiêu:** Thiết kế bộ phát hiện tất định (deterministic detector).
 - Định nghĩa điều kiện và ngưỡng phát hiện kết hợp phần dư chuẩn hóa theo từng xe và tích lũy bước nhảy (CUSUM).
 - Nghiên cứu phát hiện điểm chuyển (change-point detection) kháng sai lệch nền `k_Z`.
@@ -117,7 +117,7 @@
 | 2 | Vật lý | Mô hình gia tốc | Đã xong |
 | 3 | Khả năng nhận diện | Đánh giá tính khả thi | Đã xong |
 | 4 | Xử lý tín hiệu | Đặc tả tiền xử lý | Đã xong |
-| 5 | Thuật toán | Thiết kế bộ phát hiện | Chưa làm |
+| 5 | Thuật toán | Thiết kế bộ phát hiện | Đã xong |
 | 6 | Kiểm thử mô phỏng | V0 | Chưa làm |
 | 7 | Đối chiếu vùng FIA | V1 | Chưa làm |
 | 8 | Giao diện demo (Web Replay) | Demo trực quan & thu thập góp ý | Chưa làm |
