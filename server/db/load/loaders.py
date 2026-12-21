@@ -126,7 +126,7 @@ def session(
     )
     known_drivers = {driver['driver_number'] for driver in drivers}
     with db.transaction():
-        for table in ('car_data', 'location', 'intervals', 'stints', 'laps', 'weather', 'race_control', 'session_drivers'):
+        for table in ('aero_detections', 'car_data', 'location', 'intervals', 'stints', 'laps', 'weather', 'race_control', 'session_drivers'):
             db.execute(f'DELETE FROM {table} WHERE session_key=%s', (key,))
         upsert(db, 'sessions', values, ['session_key'])
         insert_rows(

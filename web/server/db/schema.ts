@@ -475,3 +475,49 @@ export const stints = pgTable(
     check('stints_stint_number_check', sql`stint_number > 0`),
   ],
 )
+
+export const aeroDetections = pgTable(
+  'aero_detections',
+  {
+    sessionKey: integer('session_key').notNull(),
+    mode: text().notNull(),
+    driverNumber: smallint('driver_number').notNull(),
+    timestamp: timestamp({ withTimezone: true, mode: 'string' }).notNull(),
+    lapNumber: smallint('lap_number'),
+    sLap: real('s_lap'),
+    zone: text(),
+    state: text().notNull(),
+    maskReason: text('mask_reason'),
+    flag: text().notNull(),
+    residual: real(),
+    zScore: real('z_score'),
+    cusum: real(),
+  },
+  (table) => [
+    index('aero_detections_session_mode_lap').using(
+      'btree',
+      table.sessionKey.asc().nullsLast().op('int4_ops'),
+      table.mode.asc().nullsLast(),
+      table.driverNumber.asc().nullsLast(),
+      table.lapNumber.asc().nullsLast(),
+      table.timestamp.asc().nullsLast(),
+    ),
+    foreignKey({
+      columns: [table.sessionKey, table.driverNumber],
+      foreignColumns: [sessionDrivers.sessionKey, sessionDrivers.driverNumber],
+      name: 'aero_detections_session_key_driver_number_fkey',
+    }),
+    primaryKey({
+      columns: [table.sessionKey, table.mode, table.driverNumber, table.timestamp],
+      name: 'aero_detections_pkey',
+    }),
+    check(
+      'aero_detections_mode_check',
+      sql`mode = ANY (ARRAY['UNCONSTRAINED'::text, 'ZONE_CONSTRAINED'::text])`,
+    ),
+    check(
+      'aero_detections_state_check',
+      sql`state = ANY (ARRAY['Z_CONFIRMED'::text, 'X_CONFIRMED'::text, 'UNKNOWN'::text])`,
+    ),
+  ],
+)

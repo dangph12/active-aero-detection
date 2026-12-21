@@ -231,6 +231,7 @@ class RegressionTests(unittest.TestCase):
             'circuit_points', 'circuit_corners', 'straight_coordinates',
             'car_data', 'location', 'laps',
             'weather', 'race_control', 'intervals', 'stints',
+            'aero_detections',
         })
         self.assertEqual(views, [])
 
