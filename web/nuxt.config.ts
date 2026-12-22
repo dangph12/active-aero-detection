@@ -8,7 +8,7 @@ export default defineNuxtConfig({
     typedPages: false,
   },
   devtools: { enabled: true },
-  modules: ['@nuxt/ui'],
+  modules: ['@nuxt/ui', 'nuxt-auth-utils'],
   css: ['~/assets/css/main.css'],
   nitro: {
     experimental: {
@@ -17,5 +17,13 @@ export default defineNuxtConfig({
   },
   runtimeConfig: {
     databaseUrl: process.env.DATABASE_URL ?? '',
+    adminGithubId: '',
+    adminPythonExecutable: '',
+    oauth: {
+      github: {
+        clientId: '',
+        clientSecret: '',
+      },
+    },
   },
 })
