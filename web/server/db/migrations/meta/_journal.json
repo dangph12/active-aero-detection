@@ -8,6 +8,13 @@
       "when": 1797587446275,
       "tag": "0000_cool_beast",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797911443996,
+      "tag": "0001_open_wolf_cub",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,7 @@ import {
   timestamp,
   real,
   boolean,
+  jsonb,
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
 
@@ -71,6 +72,65 @@ export const pipelineRuns = pgTable(
     check('pipeline_runs_outside_race_date_count_check', sql`outside_race_date_count >= 0`),
     check('pipeline_runs_leading_zero_rpm_count_check', sql`leading_zero_rpm_count >= 0`),
     check('pipeline_runs_zero_coordinates_count_check', sql`zero_coordinates_count >= 0`),
+  ],
+)
+
+export const adminJobs = pgTable(
+  'admin_jobs',
+  {
+    jobId: integer('job_id').primaryKey().generatedByDefaultAsIdentity({
+      name: 'admin_jobs_job_id_seq',
+      startWith: 1,
+      increment: 1,
+      minValue: 1,
+      maxValue: 2147483647,
+      cache: 1,
+    }),
+    meetingKey: integer('meeting_key').notNull(),
+    jobType: text('job_type').$type<'ingest' | 'detect'>().notNull(),
+    status: text().$type<'queued' | 'running' | 'complete' | 'failed'>().notNull(),
+    sessionKeys: integer('session_keys')
+      .array()
+      .notNull()
+      .default(sql`ARRAY[]::integer[]`),
+    requestedByGithubId: text('requested_by_github_id').notNull(),
+    progress: text(),
+    result: jsonb('result').$type<Record<string, unknown> | null>(),
+    error: text(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true, mode: 'string' }),
+    finishedAt: timestamp('finished_at', { withTimezone: true, mode: 'string' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index('admin_jobs_status_created').using(
+      'btree',
+      table.status.asc().nullsLast(),
+      table.createdAt.asc().nullsLast(),
+    ),
+    index('admin_jobs_meeting_created').using(
+      'btree',
+      table.meetingKey.asc().nullsLast().op('int4_ops'),
+      table.createdAt.desc().nullsFirst(),
+    ),
+    foreignKey({
+      columns: [table.meetingKey],
+      foreignColumns: [meetings.meetingKey],
+      name: 'admin_jobs_meeting_key_fkey',
+    }),
+    check('admin_jobs_job_type_check', sql`job_type = ANY (ARRAY['ingest'::text, 'detect'::text])`),
+    check(
+      'admin_jobs_status_check',
+      sql`status = ANY (ARRAY['queued'::text, 'running'::text, 'complete'::text, 'failed'::text])`,
+    ),
+    check(
+      'admin_jobs_target_check',
+      sql`(job_type = 'ingest' AND cardinality(session_keys) = 0) OR (job_type = 'detect' AND cardinality(session_keys) > 0)`,
+    ),
   ],
 )
 

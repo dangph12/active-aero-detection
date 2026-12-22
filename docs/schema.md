@@ -4,6 +4,7 @@ Chi tiết cột, kiểu dữ liệu và khóa ngoại nằm tại [schema.sql](
 
 - `meetings`: Lưu thông tin tổng quan của từng chặng đua (tên chặng, đường đua, quốc gia, thời gian).
 - `pipeline_runs`: Ghi lại lịch sử các lần chạy ETL cùng trạng thái và bộ đếm bản ghi đầu vào/lọc sạch.
+- `admin_jobs`: Hàng đợi tác vụ quản trị riêng cho ETL và detector, bao gồm trạng thái, tiến độ, kết quả và lỗi; được tạo bằng migration Drizzle trong `web/`.
 - `sessions`: Lưu thông tin từng phiên chạy trong chặng (Sprint, Race, múi giờ) và lần nạp dữ liệu mới nhất.
 - `session_drivers`: Danh sách các tay đua và đội đua tham gia trong từng phiên chạy.
 - `straight_configurations`: Lưu cấu hình chiều dài vòng đua và nguồn bản đồ FIA cho các vùng mở cánh của chặng.
