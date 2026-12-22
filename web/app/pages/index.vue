@@ -19,6 +19,7 @@ const selectedLapNumber = ref<number>(15)
 const showTechnical = ref(false)
 
 const replay = ref<ReplayPayload | null>(null)
+const sessionsLoading = ref(true)
 const loading = ref(false)
 const errorMessage = ref<string | null>(null)
 
@@ -179,6 +180,8 @@ onMounted(async () => {
     }
   } catch {
     errorMessage.value = 'Không kết nối được cơ sở dữ liệu PostgreSQL.'
+  } finally {
+    sessionsLoading.value = false
   }
 })
 
@@ -447,10 +450,23 @@ const trafficPositions = computed(() => {
       <UAlert v-if="errorMessage" color="error" variant="subtle" :title="errorMessage" />
 
       <div
-        v-if="loading && !replay"
+        v-if="sessionsLoading || (loading && !replay)"
         class="flex flex-1 items-center justify-center text-sm text-slate-400"
       >
         Đang tải dữ liệu telemetry vòng đua...
+      </div>
+
+      <div
+        v-else-if="!errorMessage && sessionsData.sessions.length === 0"
+        class="flex flex-1 items-center justify-center"
+      >
+        <UAlert
+          color="warning"
+          variant="subtle"
+          title="Chưa có dữ liệu replay"
+          description="Cơ sở dữ liệu chưa có kết quả phát hiện Active Aero. Hãy nạp telemetry cho chặng đua, rồi chạy detector để lưu kết quả vào bảng aero_detections."
+          class="max-w-2xl"
+        />
       </div>
 
       <template v-else-if="replay">
